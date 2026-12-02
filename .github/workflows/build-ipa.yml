@@ -1,0 +1,54 @@
+name: Build Sanvo IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'ios-app/**'
+      - '.github/workflows/build-ipa.yml'
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios-app
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app
+        working-directory: ios-app
+        run: |
+          xcodebuild \
+            -project Sanvo.xcodeproj \
+            -scheme Sanvo \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Package IPA
+        working-directory: ios-app
+        run: |
+          rm -rf Payload ../Sanvo.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Sanvo.app Payload/
+          ls -la Payload/Sanvo.app/PlugIns/
+          zip -r -q ../Sanvo.ipa Payload
+
+      - name: Upload Sanvo.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sanvo-iOS-IPA
+          path: Sanvo.ipa
+          retention-days: 30

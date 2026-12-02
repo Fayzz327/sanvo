@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@drawable/ic_sanvo_launcher"
+        android:label="Sanvo"
+        android:roundIcon="@drawable/ic_sanvo_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Sanvo">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sanvo" />
+            </intent-filter>
+        </activity>
+
+        <!-- Interactive Home Screen Widget -->
+        <receiver
+            android:name=".widget.SanvoWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.sanvo.app.ACTION_MARK_KNOWN" />
+                <action android:name="com.sanvo.app.ACTION_NEXT_WORD" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sanvo_widget_info" />
+        </receiver>
+
+        <!-- Foreground service listening to screen unlock (ACTION_USER_PRESENT) -->
+        <service
+            android:name=".unlock.UnlockMonitorService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Displays a vocabulary flashcard notification when the user unlocks their device." />
+        </service>
+
+        <!-- Restart unlock monitor after phone reboot if enabled -->
+        <receiver
+            android:name=".unlock.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+
+</manifest>

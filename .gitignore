@@ -1,0 +1,24 @@
+# macOS & Editors
+.DS_Store
+.idea/
+.vscode/
+*.iml
+
+# iOS / Xcode
+ios-app/build/
+ios-app/Payload/
+ios-app/*.xcodeproj/
+ios-app/*.xcworkspace/
+*.ipa
+*.xcarchive
+DerivedData/
+
+# Android / Gradle
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
