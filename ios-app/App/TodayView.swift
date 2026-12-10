@@ -1,5 +1,41 @@
 import SwiftUI
 
+extension Color {
+    init(hex: String, opacity: Double = 1.0) {
+        let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        var int: UInt64 = 0
+        Scanner(string: cleaned).scanHexInt64(&int)
+        let r = Double((int >> 16) & 0xFF) / 255.0
+        let g = Double((int >> 8) & 0xFF) / 255.0
+        let b = Double(int & 0xFF) / 255.0
+        self.init(.sRGB, red: r, green: g, blue: b, opacity: opacity)
+    }
+}
+
+struct AppVisualBadge: View {
+    let visual: WordVisual
+    let size: CGFloat
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: visual.bg), Color(hex: visual.c, opacity: 0.34)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                .stroke(Color(hex: visual.c, opacity: 0.58), lineWidth: 1.2)
+            Text(visual.e)
+                .font(.system(size: size * 0.54))
+                .minimumScaleFactor(0.6)
+        }
+        .frame(width: size, height: size)
+    }
+}
+
 struct TodayView: View {
     @EnvironmentObject private var store: VocabStore
     @State private var showingAddWord = false
@@ -44,6 +80,8 @@ struct TodayView: View {
                                     .foregroundStyle(isDone ? .green : .secondary)
                             }
                             .buttonStyle(.plain)
+
+                            AppVisualBadge(visual: item.visual, size: 36)
 
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(spacing: 6) {
@@ -160,36 +198,42 @@ struct TodayView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Text(snap.allDone ? "~ % sanvo --done \u{2713}" : "~ % sanvo --\(e.learnLang.rawValue) --today")
-                .font(.caption.monospaced())
-                .foregroundStyle(.secondary)
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(snap.allDone ? "~ % sanvo --done \u{2713}" : "~ % sanvo --\(e.learnLang.rawValue) --today")
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
 
-            HStack(spacing: 6) {
-                Text("> \(e.word)")
-                    .font(.system(size: 26, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.white)
-                    .minimumScaleFactor(0.65)
-                    .lineLimit(1)
-                Spacer()
-                Button {
-                    SpeechHelper.shared.speak("\(e.word). \(e.example)", language: e.learnLang)
-                } label: {
-                    Image(systemName: "speaker.wave.2.circle.fill")
-                        .font(.title2)
+                    HStack(spacing: 6) {
+                        Text("> \(e.word)")
+                            .font(.system(size: 25, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .minimumScaleFactor(0.62)
+                            .lineLimit(1)
+                        Button {
+                            SpeechHelper.shared.speak("\(e.word). \(e.example)", language: e.learnLang)
+                        } label: {
+                            Image(systemName: "speaker.wave.2.circle.fill")
+                                .font(.title2)
+                                .foregroundStyle(Color(red: 0.29, green: 0.87, blue: 0.50))
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Text(e.phonetic.isEmpty
+                         ? "# \(e.pos)  [\(e.level)]"
+                         : "# \(e.phonetic)  [\(e.level) \u{00B7} \(e.pos)]")
+                        .font(.subheadline.monospaced())
+                        .foregroundStyle(.gray)
+
+                    Text("// \(e.meaning)")
+                        .font(.headline.monospaced())
                         .foregroundStyle(Color(red: 0.29, green: 0.87, blue: 0.50))
                 }
-                .buttonStyle(.plain)
+
+                Spacer(minLength: 4)
+                AppVisualBadge(visual: e.visual, size: 54)
             }
-
-            Text(e.phonetic.isEmpty
-                 ? "# \(e.pos)  [\(e.level)]"
-                 : "# \(e.phonetic)  [\(e.level) \u{00B7} \(e.pos)]")
-                .font(.subheadline.monospaced())
-                .foregroundStyle(.gray)
-
-            Text("// \(e.meaning)")
-                .font(.headline.monospaced())
-                .foregroundStyle(Color(red: 0.29, green: 0.87, blue: 0.50))
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("// \(e.example)")
@@ -340,6 +384,7 @@ struct AddCustomWordSheet: View {
     @State private var phonetic = ""
     @State private var example = ""
     @State private var exampleTranslation = ""
+    @State private var emoji = ""
 
     var body: some View {
         NavigationStack {
@@ -350,6 +395,7 @@ struct AddCustomWordSheet: View {
                     TextField("Arti (\(store.state.nativeLang.shortName))", text: $meaning)
                     TextField("Cara baca / romaji / pinyin (opsional)", text: $phonetic)
                         .textInputAutocapitalization(.never)
+                    TextField("Ikon / Emoji visual (opsional, cth: \u{2728})", text: $emoji)
                 }
                 Section("Contoh Kalimat (Opsional)") {
                     TextField("Kalimat (\(store.state.learnLang.shortName))", text: $example)
@@ -369,7 +415,8 @@ struct AddCustomWordSheet: View {
                             meaning: meaning,
                             phonetic: phonetic,
                             example: example,
-                            exampleTranslation: exampleTranslation
+                            exampleTranslation: exampleTranslation,
+                            emoji: emoji
                         )
                         dismiss()
                     }

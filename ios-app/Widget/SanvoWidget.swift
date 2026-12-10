@@ -131,11 +131,36 @@ struct SanvoWidgetView: View {
     }
 }
 
+// MARK: - Word Visual Illustration Badge
+private struct WordVisualBadge: View {
+    let visual: WordVisual
+    let size: CGFloat
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: visual.bg), Color(hex: visual.c, opacity: 0.34)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                .stroke(Color(hex: visual.c, opacity: 0.58), lineWidth: 1.2)
+            Text(visual.e)
+                .font(.system(size: size * 0.54))
+                .minimumScaleFactor(0.6)
+        }
+        .frame(width: size, height: size)
+    }
+}
+
 // MARK: - Lock Screen Views
 private struct LockScreenInlineView: View {
     let snap: WordSnapshot
     var body: some View {
-        Text("\(snap.entry.word) = \(snap.entry.meaning)")
+        Label("\(snap.entry.word) = \(snap.entry.meaning)", systemImage: snap.entry.visual.sf)
     }
 }
 
@@ -143,11 +168,10 @@ private struct LockScreenCircularView: View {
     let snap: WordSnapshot
     var body: some View {
         VStack(spacing: 1) {
-            Text(snap.learnLang.shortCode)
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .opacity(0.75)
+            Image(systemName: snap.entry.visual.sf)
+                .font(.system(size: 13, weight: .semibold))
             Text(snap.entry.word)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
         }
@@ -159,7 +183,9 @@ private struct LockScreenRectangularView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
-                Text("> \(snap.entry.word)")
+                Image(systemName: snap.entry.visual.sf)
+                    .font(.system(size: 12, weight: .semibold))
+                Text(snap.entry.word)
                     .font(.system(size: 14, weight: .bold, design: .monospaced))
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
@@ -276,6 +302,8 @@ private struct LargeUpcomingList: View {
 
             ForEach(words) { item in
                 HStack(spacing: 6) {
+                    Text(item.visual.e)
+                        .font(.system(size: 12))
                     Text(item.word)
                         .font(.system(size: 12, weight: .bold, design: .monospaced))
                         .foregroundStyle(dark ? Color(hex: "f8fafc") : Color(hex: "111827"))
@@ -321,37 +349,43 @@ private struct TerminalWidgetView: View {
                     .foregroundStyle(Color(hex: "8ba89c"))
             }
 
-            Text(commandText)
-                .font(.system(size: isSmall || isMedium ? 9 : 11, design: .monospaced))
-                .foregroundStyle(Color(hex: "889992"))
-                .lineLimit(1)
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: isMedium ? 1 : 3) {
+                    Text(commandText)
+                        .font(.system(size: isSmall || isMedium ? 9 : 11, design: .monospaced))
+                        .foregroundStyle(Color(hex: "889992"))
+                        .lineLimit(1)
 
-            HStack(spacing: 4) {
-                Text(">")
-                    .font(.system(size: isSmall ? 16 : isMedium ? 18 : 22, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color(hex: "4ade80"))
-                Text(snap.entry.word)
-                    .font(.system(size: isSmall ? 16 : isMedium ? 18 : 22, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.58)
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(Color(hex: "4ade80"))
-                    .frame(width: isSmall ? 7 : isMedium ? 8 : 9, height: isSmall ? 16 : isMedium ? 18 : 22)
-                Spacer(minLength: 0)
+                    HStack(spacing: 4) {
+                        Text(">")
+                            .font(.system(size: isSmall ? 15 : isMedium ? 18 : 22, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Color(hex: "4ade80"))
+                        Text(snap.entry.word)
+                            .font(.system(size: isSmall ? 15 : isMedium ? 18 : 22, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.58)
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(Color(hex: "4ade80"))
+                            .frame(width: isSmall ? 6 : isMedium ? 8 : 9, height: isSmall ? 15 : isMedium ? 18 : 22)
+                        Spacer(minLength: 0)
+                    }
+
+                    Text(metaLine)
+                        .font(.system(size: isSmall || isMedium ? 10 : 12, design: .monospaced))
+                        .foregroundStyle(Color(hex: "9ca3af"))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+
+                    Text("// \(snap.entry.meaning)")
+                        .font(.system(size: isSmall || isMedium ? 11 : 13, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color(hex: "4ade80"))
+                        .lineLimit(isSmall ? 2 : 1)
+                        .minimumScaleFactor(0.75)
+                }
+
+                WordVisualBadge(visual: snap.entry.visual, size: isSmall ? 32 : isMedium ? 46 : 56)
             }
-
-            Text(metaLine)
-                .font(.system(size: isSmall || isMedium ? 10 : 12, design: .monospaced))
-                .foregroundStyle(Color(hex: "9ca3af"))
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
-
-            Text("// \(snap.entry.meaning)")
-                .font(.system(size: isSmall || isMedium ? 11 : 13, weight: .bold, design: .monospaced))
-                .foregroundStyle(Color(hex: "4ade80"))
-                .lineLimit(isSmall ? 2 : 1)
-                .minimumScaleFactor(0.75)
 
             if !isSmall {
                 Text("// \(snap.entry.example)")
@@ -419,28 +453,36 @@ private struct StickyWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: isMedium ? 2 : 4) {
-            HStack {
-                Text(snap.entry.word)
-                    .font(.system(size: isSmall ? 17 : isMedium ? 18 : 22, weight: .bold))
-                    .foregroundStyle(Color(hex: "1f2937"))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-                Spacer()
-                Text("\(snap.pairBadge) \u{00B7} \(snap.doneCount)/\(snap.totalCount)")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(Color(hex: "6b7280"))
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: isMedium ? 1 : 3) {
+                    HStack {
+                        Text(snap.entry.word)
+                            .font(.system(size: isSmall ? 16 : isMedium ? 18 : 22, weight: .bold))
+                            .foregroundStyle(Color(hex: "1f2937"))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                        Spacer()
+                        if !isSmall {
+                            Text("\(snap.pairBadge) \u{00B7} \(snap.doneCount)/\(snap.totalCount)")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(Color(hex: "6b7280"))
+                        }
+                    }
+
+                    Text(subMeta)
+                        .font(.system(size: isSmall ? 10 : 11).italic())
+                        .foregroundStyle(Color(hex: "6b7280"))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+
+                    Text("= \(snap.entry.meaning)")
+                        .font(.system(size: isSmall ? 12 : 14, weight: .semibold))
+                        .foregroundStyle(Color(hex: "111827"))
+                        .lineLimit(isMedium ? 1 : 2)
+                }
+
+                WordVisualBadge(visual: snap.entry.visual, size: isSmall ? 32 : isMedium ? 46 : 56)
             }
-
-            Text(subMeta)
-                .font(.system(size: isSmall ? 10 : 11).italic())
-                .foregroundStyle(Color(hex: "6b7280"))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-
-            Text("= \(snap.entry.meaning)")
-                .font(.system(size: isSmall ? 12 : 14, weight: .semibold))
-                .foregroundStyle(Color(hex: "111827"))
-                .lineLimit(isMedium ? 1 : 2)
 
             if !isSmall {
                 Text(snap.entry.example)
@@ -491,35 +533,43 @@ private struct GradientWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: isMedium ? 2 : 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(snap.entry.word)
-                    .font(.system(size: isSmall ? 18 : isMedium ? 20 : 24, weight: .bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.62)
-                if !isSmall {
-                    Text(snap.pairBadge)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.8))
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: isMedium ? 1 : 3) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(snap.entry.word)
+                            .font(.system(size: isSmall ? 17 : isMedium ? 20 : 24, weight: .bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.62)
+                        if !isSmall {
+                            Text(snap.pairBadge)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(Color.white.opacity(0.8))
+                        }
+                        Spacer()
+                        if !isSmall {
+                            Text("\(snap.doneCount)/\(snap.totalCount)")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Color.white.opacity(0.85))
+                        }
+                    }
+
+                    Text(snap.entry.phonetic.isEmpty
+                         ? "\(snap.entry.pos) \u{00B7} \(snap.entry.level)"
+                         : "/\(snap.entry.phonetic)/ \u{00B7} \(snap.entry.level)")
+                        .font(.system(size: isSmall ? 11 : 12))
+                        .foregroundStyle(Color.white.opacity(0.78))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+
+                    Text(snap.entry.meaning)
+                        .font(.system(size: isSmall ? 14 : 16, weight: .bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(isMedium ? 1 : 2)
                 }
-                Spacer()
-                Text("\(snap.doneCount)/\(snap.totalCount)")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.85))
+
+                WordVisualBadge(visual: snap.entry.visual, size: isSmall ? 32 : isMedium ? 46 : 56)
             }
-
-            Text(snap.entry.phonetic.isEmpty
-                 ? "\(snap.entry.pos) \u{00B7} \(snap.entry.level)"
-                 : "/\(snap.entry.phonetic)/ \u{00B7} \(snap.entry.level)")
-                .font(.system(size: isSmall ? 11 : 12))
-                .foregroundStyle(Color.white.opacity(0.78))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-
-            Text(snap.entry.meaning)
-                .font(.system(size: isSmall ? 14 : 16, weight: .bold))
-                .foregroundStyle(.white)
-                .lineLimit(isMedium ? 1 : 2)
 
             if !isSmall {
                 Text(snap.entry.example)
@@ -571,16 +621,22 @@ private struct FlashcardWidgetView: View {
                     .foregroundStyle(Color(hex: "9ca3af"))
             }
 
-            Text(snap.entry.word)
-                .font(.system(size: isSmall ? 19 : isMedium ? 21 : 25, weight: .bold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: isMedium ? 1 : 3) {
+                    Text(snap.entry.word)
+                        .font(.system(size: isSmall ? 18 : isMedium ? 21 : 25, weight: .bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
 
-            Text(snap.entry.meaning)
-                .font(.system(size: isSmall ? 13 : 15, weight: .bold))
-                .foregroundStyle(Color(hex: "34d399"))
-                .lineLimit(isMedium ? 1 : 2)
+                    Text(snap.entry.meaning)
+                        .font(.system(size: isSmall ? 13 : 15, weight: .bold))
+                        .foregroundStyle(Color(hex: "34d399"))
+                        .lineLimit(isMedium ? 1 : 2)
+                }
+                Spacer(minLength: 4)
+                WordVisualBadge(visual: snap.entry.visual, size: isSmall ? 32 : isMedium ? 46 : 56)
+            }
 
             if !isSmall {
                 let prefix = snap.entry.phonetic.isEmpty ? "" : "/\(snap.entry.phonetic)/ \u{2014} "

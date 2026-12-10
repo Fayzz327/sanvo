@@ -77,6 +77,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sanvo.app.data.AppLanguage
@@ -87,6 +88,7 @@ import com.sanvo.app.data.VocabState
 import com.sanvo.app.data.VocabTopic
 import com.sanvo.app.data.WidgetTheme
 import com.sanvo.app.data.WordSnapshot
+import com.sanvo.app.data.WordVisual
 
 enum class AppTab(val label: String) {
     TODAY("Belajar"),
@@ -97,6 +99,37 @@ enum class AppTab(val label: String) {
 
 private val AccentGreen = Color(0xFF4ADE80)
 private val MutedText = Color(0xFF94A3B8)
+
+private fun parseHex(hex: String, alpha: Float = 1f, fallback: Color = Color(0xFF0C291E)): Color {
+    val clean = hex.trim().removePrefix("#")
+    return runCatching {
+        val rgb = android.graphics.Color.parseColor("#$clean")
+        Color(rgb).copy(alpha = alpha)
+    }.getOrDefault(fallback)
+}
+
+@Composable
+private fun WordVisualBadge(visual: WordVisual, size: Dp) {
+    val radius = size * 0.26f
+    val bgStart = parseHex(visual.bg, 1f, Color(0xFF0C291E))
+    val bgEnd = parseHex(visual.c, 0.34f, Color(0x554ADE80))
+    val border = parseHex(visual.c, 0.58f, Color(0x994ADE80))
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(radius))
+            .background(Brush.linearGradient(listOf(bgStart, bgEnd)))
+            .border(1.2.dp, border, RoundedCornerShape(radius))
+    ) {
+        Text(
+            text = visual.e.ifBlank { "\u2728" },
+            fontSize = (size.value * 0.52f).sp,
+            textAlign = TextAlign.Center
+        )
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,7 +155,7 @@ fun SanvoAppRoot(
     onSetTheme: (WidgetTheme) -> Unit,
     onToggleUnlockNotify: (Boolean) -> Unit,
     onTestNotification: () -> Unit,
-    onAddCustomWord: (String, String, String, String, String) -> Unit,
+    onAddCustomWord: (String, String, String, String, String, String) -> Unit,
     onRecordQuiz: (String, Boolean) -> Unit,
     onReshuffle: () -> Unit,
     onResetProgress: () -> Unit
@@ -266,8 +299,8 @@ fun SanvoAppRoot(
         AddCustomWordDialog(
             learnLang = state.learnLang,
             nativeLang = state.nativeLang,
-            onSave = { w, m, p, ex, tr ->
-                onAddCustomWord(w, m, p, ex, tr)
+            onSave = { w, m, p, ex, tr, em ->
+                onAddCustomWord(w, m, p, ex, tr, em)
                 showAddWordDialog = false
             },
             onDismiss = { showAddWordDialog = false }
@@ -377,9 +410,11 @@ private fun TodayScreen(
                         imageVector = if (isDone) Icons.Default.CheckCircle else Icons.Outlined.Circle,
                         contentDescription = null,
                         tint = if (isDone) AccentGreen else MutedText,
-                        modifier = Modifier.padding(top = 2.dp)
+                        modifier = Modifier.padding(top = 6.dp)
                     )
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(10.dp))
+                    WordVisualBadge(visual = item.visual, size = 38.dp)
+                    Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -494,47 +529,53 @@ private fun TerminalHeroCard(
         }
 
         Spacer(Modifier.height(8.dp))
-        Text(
-            text = if (snapshot.allDone) "~ % sanvo --done \u2713" else "~ % sanvo --${e.learnLang.code} --today",
-            fontFamily = FontFamily.Monospace,
-            fontSize = 11.sp,
-            color = Color(0xFF889992)
-        )
-
-        Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "> ${e.word}",
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                fontSize = 24.sp,
-                color = Color.White,
-                modifier = Modifier.weight(1f),
-                maxLines = 2
-            )
-            IconButton(onClick = { onSpeak("${e.word}. ${e.example}", e.learnLang) }) {
-                Icon(
-                    Icons.AutoMirrored.Filled.VolumeUp,
-                    contentDescription = "Audio",
-                    tint = AccentGreen
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (snapshot.allDone) "~ % sanvo --done \u2713" else "~ % sanvo --${e.learnLang.code} --today",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    color = Color(0xFF889992)
+                )
+
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "> ${e.word}",
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 23.sp,
+                        color = Color.White,
+                        modifier = Modifier.weight(1f, fill = false),
+                        maxLines = 2
+                    )
+                    IconButton(onClick = { onSpeak("${e.word}. ${e.example}", e.learnLang) }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.VolumeUp,
+                            contentDescription = "Audio",
+                            tint = AccentGreen
+                        )
+                    }
+                }
+
+                Text(
+                    text = if (e.phonetic.isBlank()) "# ${e.pos}  [${e.level}]" else "# ${e.phonetic}  [${e.level} \u00B7 ${e.pos}]",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    color = Color(0xFF9CA3AF)
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = "// ${e.meaning}",
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = AccentGreen
                 )
             }
+            Spacer(Modifier.width(10.dp))
+            WordVisualBadge(visual = e.visual, size = 54.dp)
         }
-
-        Text(
-            text = if (e.phonetic.isBlank()) "# ${e.pos}  [${e.level}]" else "# ${e.phonetic}  [${e.level} \u00B7 ${e.pos}]",
-            fontFamily = FontFamily.Monospace,
-            fontSize = 12.sp,
-            color = Color(0xFF9CA3AF)
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = "// ${e.meaning}",
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.sp,
-            color = AccentGreen
-        )
         Spacer(Modifier.height(6.dp))
         Text(
             text = "// ${e.example}",
@@ -728,13 +769,20 @@ private fun QuizScreen(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("\"${q.entry.example}\"", color = Color.White, fontSize = 13.sp)
-                        if (q.entry.exampleReading.isNotBlank()) {
-                            Text("(${q.entry.exampleReading})", color = MutedText, fontSize = 11.sp)
-                        }
-                        if (q.entry.exampleTranslation.isNotBlank()) {
-                            Text("\u21B3 ${q.entry.exampleTranslation}", color = MutedText, fontSize = 12.sp, fontStyle = FontStyle.Italic)
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        WordVisualBadge(visual = q.entry.visual, size = 44.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("\"${q.entry.example}\"", color = Color.White, fontSize = 13.sp)
+                            if (q.entry.exampleReading.isNotBlank()) {
+                                Text("(${q.entry.exampleReading})", color = MutedText, fontSize = 11.sp)
+                            }
+                            if (q.entry.exampleTranslation.isNotBlank()) {
+                                Text("\u21B3 ${q.entry.exampleTranslation}", color = MutedText, fontSize = 12.sp, fontStyle = FontStyle.Italic)
+                            }
                         }
                     }
                 }
@@ -813,6 +861,8 @@ private fun FlashcardScreen(
                 }
             }
             Spacer(Modifier.weight(1f))
+            WordVisualBadge(visual = card.visual, size = 76.dp)
+            Spacer(Modifier.height(14.dp))
             Text(card.word, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             Text(
@@ -1137,7 +1187,7 @@ private fun LanguagePickerDialog(
 private fun AddCustomWordDialog(
     learnLang: AppLanguage,
     nativeLang: AppLanguage,
-    onSave: (String, String, String, String, String) -> Unit,
+    onSave: (String, String, String, String, String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var word by remember { mutableStateOf("") }
@@ -1145,6 +1195,7 @@ private fun AddCustomWordDialog(
     var phonetic by remember { mutableStateOf("") }
     var example by remember { mutableStateOf("") }
     var exampleTr by remember { mutableStateOf("") }
+    var emoji by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1154,13 +1205,14 @@ private fun AddCustomWordDialog(
                 OutlinedTextField(value = word, onValueChange = { word = it }, label = { Text("Kata (${learnLang.shortName})") }, singleLine = true)
                 OutlinedTextField(value = meaning, onValueChange = { meaning = it }, label = { Text("Arti (${nativeLang.shortName})") }, singleLine = true)
                 OutlinedTextField(value = phonetic, onValueChange = { phonetic = it }, label = { Text("Cara baca / romaji (opsional)") }, singleLine = true)
+                OutlinedTextField(value = emoji, onValueChange = { emoji = it }, label = { Text("Emoji visual (opsional, cth: \u2728)") }, singleLine = true)
                 OutlinedTextField(value = example, onValueChange = { example = it }, label = { Text("Contoh kalimat (opsional)") }, singleLine = true)
                 OutlinedTextField(value = exampleTr, onValueChange = { exampleTr = it }, label = { Text("Terjemahan kalimat (opsional)") }, singleLine = true)
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(word, meaning, phonetic, example, exampleTr) },
+                onClick = { onSave(word, meaning, phonetic, example, exampleTr, emoji) },
                 enabled = word.isNotBlank() && meaning.isNotBlank()
             ) { Text("Simpan", color = AccentGreen) }
         },

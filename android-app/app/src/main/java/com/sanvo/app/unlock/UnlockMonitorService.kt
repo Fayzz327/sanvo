@@ -17,6 +17,7 @@ import com.sanvo.app.MainActivity
 import com.sanvo.app.R
 import com.sanvo.app.data.VocabEngine
 import com.sanvo.app.widget.SanvoWidgetProvider
+import com.sanvo.app.widget.VisualBadgeRenderer
 
 class UnlockMonitorService : Service() {
 
@@ -169,6 +170,7 @@ class UnlockMonitorService : Service() {
 
             val notif = NotificationCompat.Builder(context, CHANNEL_POPUP)
                 .setSmallIcon(R.drawable.ic_sanvo_launcher)
+                .setLargeIcon(VisualBadgeRenderer.renderBadge(e.visual, 128))
                 .setContentTitle(title)
                 .setContentText(e.exampleTranslation.ifBlank { e.example })
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))

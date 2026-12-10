@@ -120,18 +120,21 @@ struct QuizView: View {
             }
 
             if selectedOption != nil {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\"\(q.entry.example)\"")
-                        .font(.footnote.weight(.medium))
-                    if !q.entry.exampleReading.isEmpty {
-                        Text("(\(q.entry.exampleReading))")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    if !q.entry.exampleTranslation.isEmpty {
-                        Text("\u{21B3} \(q.entry.exampleTranslation)")
-                            .font(.footnote.italic())
-                            .foregroundStyle(.secondary)
+                HStack(alignment: .top, spacing: 10) {
+                    AppVisualBadge(visual: q.entry.visual, size: 44)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\"\(q.entry.example)\"")
+                            .font(.footnote.weight(.medium))
+                        if !q.entry.exampleReading.isEmpty {
+                            Text("(\(q.entry.exampleReading))")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        if !q.entry.exampleTranslation.isEmpty {
+                            Text("\u{21B3} \(q.entry.exampleTranslation)")
+                                .font(.footnote.italic())
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

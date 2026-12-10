@@ -53,6 +53,8 @@ struct FlashcardView: View {
 
                         Spacer()
 
+                        AppVisualBadge(visual: card.visual, size: 76)
+
                         Text(card.word)
                             .font(.system(size: 34, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)

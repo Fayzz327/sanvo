@@ -8,6 +8,9 @@ on:
       - 'android-app/**'
       - '.github/workflows/build-apk.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -33,9 +36,16 @@ jobs:
       - name: Copy APK
         run: cp android-app/app/build/outputs/apk/release/app-release.apk Sanvo.apk
 
-      - name: Upload Sanvo.apk
+      - name: Upload Sanvo.apk artifact
         uses: actions/upload-artifact@v4
         with:
           name: Sanvo-Android-APK
           path: Sanvo.apk
           retention-days: 30
+
+      - name: Publish to GitHub Release (latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Sanvo Latest (iOS & Android)" --notes "Build otomatis terbaru Sanvo (.ipa & .apk) dengan visual per kata, 10 bahasa, dan SideStore source." || true
+          gh release upload latest Sanvo.apk --clobber

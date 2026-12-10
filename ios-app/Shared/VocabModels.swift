@@ -197,6 +197,23 @@ public enum WidgetTheme: String, CaseIterable, Codable, Identifiable, Sendable {
     }
 }
 
+/// Curated visual illustration badge for each concept.
+public struct WordVisual: Codable, Hashable, Sendable {
+    public let e: String   // Emoji illustration
+    public let sf: String  // Standard iOS SF Symbol name
+    public let c: String   // Accent hex (6 chars)
+    public let bg: String  // Dark tint background hex (6 chars)
+
+    public init(e: String = "\u{2728}", sf: String = "sparkles", c: String = "4ADE80", bg: String = "0C291E") {
+        self.e = e
+        self.sf = sf
+        self.c = c
+        self.bg = bg
+    }
+
+    public static let defaultVisual = WordVisual()
+}
+
 /// Single-language representation of a concept.
 public struct LangTerm: Codable, Hashable, Sendable {
     public let w: String   // Word in native script
@@ -219,14 +236,18 @@ public struct VocabConcept: Codable, Identifiable, Hashable, Sendable {
     public let level: String
     public let pos: String
     public let t: [String: LangTerm]
+    public let v: WordVisual?
 
-    public init(id: String, topic: String, level: String, pos: String, t: [String: LangTerm]) {
+    public init(id: String, topic: String, level: String, pos: String, t: [String: LangTerm], v: WordVisual? = nil) {
         self.id = id
         self.topic = topic
         self.level = level
         self.pos = pos
         self.t = t
+        self.v = v
     }
+
+    public var visual: WordVisual { v ?? .defaultVisual }
 
     public var posLabel: String {
         switch pos {
@@ -254,7 +275,8 @@ public struct VocabConcept: Codable, Identifiable, Hashable, Sendable {
             topic: topic,
             level: level,
             learnLang: learn,
-            nativeLang: native
+            nativeLang: native,
+            visual: visual
         )
     }
 }
@@ -275,6 +297,7 @@ public struct VocabEntry: Codable, Identifiable, Hashable, Sendable {
     public let level: String
     public let learnLang: AppLanguage
     public let nativeLang: AppLanguage
+    public let visual: WordVisual
 
     public init(
         conceptId: String,
@@ -289,7 +312,8 @@ public struct VocabEntry: Codable, Identifiable, Hashable, Sendable {
         topic: String,
         level: String,
         learnLang: AppLanguage = .en,
-        nativeLang: AppLanguage = .id
+        nativeLang: AppLanguage = .id,
+        visual: WordVisual = .defaultVisual
     ) {
         self.conceptId = conceptId
         self.word = word
@@ -304,6 +328,7 @@ public struct VocabEntry: Codable, Identifiable, Hashable, Sendable {
         self.level = level
         self.learnLang = learnLang
         self.nativeLang = nativeLang
+        self.visual = visual
     }
 }
 
@@ -319,6 +344,7 @@ public struct CustomVocabItem: Codable, Identifiable, Hashable, Sendable {
     public let example: String
     public let exampleTranslation: String
     public let level: String
+    public let emoji: String?
 
     public init(
         conceptId: String,
@@ -329,7 +355,8 @@ public struct CustomVocabItem: Codable, Identifiable, Hashable, Sendable {
         meaning: String,
         example: String,
         exampleTranslation: String,
-        level: String = "B1"
+        level: String = "B1",
+        emoji: String? = nil
     ) {
         self.conceptId = conceptId
         self.learnLang = learnLang
@@ -340,10 +367,18 @@ public struct CustomVocabItem: Codable, Identifiable, Hashable, Sendable {
         self.example = example
         self.exampleTranslation = exampleTranslation
         self.level = level
+        self.emoji = emoji
     }
 
     public func toConcept() -> VocabConcept {
-        VocabConcept(
+        let trimmedEmoji = emoji?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let customVisual = WordVisual(
+            e: trimmedEmoji.isEmpty ? "\u{2728}" : trimmedEmoji,
+            sf: "star.fill",
+            c: "4ADE80",
+            bg: "0C291E"
+        )
+        return VocabConcept(
             id: conceptId,
             topic: VocabTopic.custom.rawValue,
             level: level,
@@ -351,7 +386,8 @@ public struct CustomVocabItem: Codable, Identifiable, Hashable, Sendable {
             t: [
                 learnLang.rawValue: LangTerm(w: word, r: phonetic, x: example, xr: ""),
                 nativeLang.rawValue: LangTerm(w: meaning, r: "", x: exampleTranslation, xr: ""),
-            ]
+            ],
+            v: customVisual
         )
     }
 }

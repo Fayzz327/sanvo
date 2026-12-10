@@ -167,6 +167,9 @@ class SanvoWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.txt_example_tr, View.GONE)
             }
 
+            // Render curated visual badge bitmap
+            views.setImageViewBitmap(R.id.img_visual, VisualBadgeRenderer.renderBadge(e.visual, 144))
+
             // Style secondary pills
             for (btnId in listOf(R.id.btn_next, R.id.btn_quiz, R.id.btn_menu)) {
                 views.setInt(btnId, "setBackgroundResource", secPillBg)

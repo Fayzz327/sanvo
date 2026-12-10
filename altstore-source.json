@@ -1,0 +1,35 @@
+{
+  "name": "Sanvo",
+  "identifier": "com.sanvo.source",
+  "subtitle": "10-Language Vocabulary Widget & App",
+  "description": "Sumber resmi Sanvo untuk SideStore & AltStore: belajar kosakata 10 bahasa langsung dari Home Screen & Lock Screen iPhone.",
+  "iconURL": "https://raw.githubusercontent.com/Fayzz327/sanvo/main/assets/icon.png",
+  "sourceURL": "https://github.com/Fayzz327/sanvo/releases/download/latest/altstore-source.json",
+  "apps": [
+    {
+      "name": "Sanvo",
+      "bundleIdentifier": "com.sanvo.app",
+      "developerName": "Fayzz327",
+      "subtitle": "Kosakata 10 Bahasa + Visual Widget",
+      "localizedDescription": "Aplikasi & widget kosakata 10 bahasa (Inggris, Indonesia, Jepang, Mandarin, Rusia, Arab, Jerman, Prancis, Italia, Jawa) dengan visual ilustrasi per kata, tombol silent Hafal & Next, SRS, kuis, flashcard, dan audio pengucapan.",
+      "iconURL": "https://raw.githubusercontent.com/Fayzz327/sanvo/main/assets/icon.png",
+      "tintColor": "#4ADE80",
+      "category": "education",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "date": "2026-12-10T00:00:00Z",
+          "localizedDescription": "Visual ilustrasi per kata (320 konsep), ikon aplikasi, dukungan 10 bahasa, tombol silent widget.",
+          "downloadURL": "https://github.com/Fayzz327/sanvo/releases/download/latest/Sanvo.ipa",
+          "size": 5242880,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.security.application-groups"
+        ]
+      }
+    }
+  ]
+}

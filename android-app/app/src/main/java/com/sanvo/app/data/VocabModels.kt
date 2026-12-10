@@ -62,6 +62,15 @@ enum class WidgetTheme(val title: String, val subtitle: String) {
 }
 
 @Serializable
+@Serializable
+data class WordVisual(
+    val e: String = "\u2728",
+    val sf: String = "sparkles",
+    val c: String = "4ADE80",
+    val bg: String = "0C291E"
+)
+
+@Serializable
 data class LangTerm(
     val w: String,
     val r: String = "",
@@ -75,7 +84,8 @@ data class VocabConcept(
     val topic: String,
     val level: String,
     val pos: String,
-    val t: Map<String, LangTerm>
+    val t: Map<String, LangTerm>,
+    val v: WordVisual = WordVisual()
 ) {
     val posLabel: String
         get() = when (pos) {
@@ -101,7 +111,8 @@ data class VocabConcept(
             topic = topic,
             level = level,
             learnLang = learn,
-            nativeLang = native
+            nativeLang = native,
+            visual = v
         )
     }
 }
@@ -118,7 +129,8 @@ data class VocabEntry(
     val topic: String,
     val level: String,
     val learnLang: AppLanguage,
-    val nativeLang: AppLanguage
+    val nativeLang: AppLanguage,
+    val visual: WordVisual = WordVisual()
 )
 
 @Serializable
@@ -131,7 +143,8 @@ data class CustomVocabItem(
     val meaning: String,
     val example: String = "",
     val exampleTranslation: String = "",
-    val level: String = "B1"
+    val level: String = "B1",
+    val emoji: String = ""
 ) {
     fun toConcept(): VocabConcept = VocabConcept(
         id = conceptId,
@@ -141,6 +154,12 @@ data class CustomVocabItem(
         t = mapOf(
             learnLang.code to LangTerm(w = word, r = phonetic, x = example),
             nativeLang.code to LangTerm(w = meaning, r = "", x = exampleTranslation)
+        ),
+        v = WordVisual(
+            e = emoji.trim().ifBlank { "\u2728" },
+            sf = "star.fill",
+            c = "4ADE80",
+            bg = "0C291E"
         )
     )
 }

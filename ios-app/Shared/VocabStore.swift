@@ -467,12 +467,14 @@ public final class VocabStore: ObservableObject {
         meaning: String,
         phonetic: String,
         example: String,
-        exampleTranslation: String
+        exampleTranslation: String,
+        emoji: String = ""
     ) {
         let trimmedWord = word.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedMeaning = meaning.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedWord.isEmpty, !trimmedMeaning.isEmpty else { return }
 
+        let trimmedEmoji = emoji.trimmingCharacters(in: .whitespacesAndNewlines)
         let cid = "custom_\(trimmedWord.lowercased())_\(state.learnLang.rawValue)"
         let item = CustomVocabItem(
             conceptId: cid,
@@ -487,7 +489,8 @@ public final class VocabStore: ObservableObject {
             exampleTranslation: exampleTranslation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 ? trimmedMeaning
                 : exampleTranslation.trimmingCharacters(in: .whitespacesAndNewlines),
-            level: "B1"
+            level: "B1",
+            emoji: trimmedEmoji.isEmpty ? nil : trimmedEmoji
         )
 
         state.customVocab.removeAll { $0.conceptId == cid }

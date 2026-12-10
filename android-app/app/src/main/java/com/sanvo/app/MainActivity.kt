@@ -244,7 +244,8 @@ class MainActivity : ComponentActivity() {
         meaning: String,
         phonetic: String,
         example: String,
-        exampleTr: String
+        exampleTr: String,
+        emoji: String
     ) {
         val w = word.trim()
         val m = meaning.trim()
@@ -258,7 +259,8 @@ class MainActivity : ComponentActivity() {
             phonetic = phonetic.trim(),
             meaning = m,
             example = example.trim().ifEmpty { w },
-            exampleTranslation = exampleTr.trim().ifEmpty { m }
+            exampleTranslation = exampleTr.trim().ifEmpty { m },
+            emoji = emoji.trim()
         )
         val filteredCustom = vocabState.customVocab.filterNot { it.conceptId == cid }
         val updatedToday = if (cid in vocabState.todayWords) vocabState.todayWords else listOf(cid) + vocabState.todayWords

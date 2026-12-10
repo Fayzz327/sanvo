@@ -1,46 +1,40 @@
-# Sanvo — Native iOS App (10 Bahasa, SwiftUI + WidgetKit + iOS 17 AppIntents)
+# Sanvo — Native iOS App (10 Bahasa + Visual Widget)
 
 App iOS native belajar kosakata multi-bahasa langsung dari Lock Screen & Home Screen:
+- **Visual ilustrasi per kata** pada semua 320 konsep (kartu warna di Home Screen widget, SF Symbol di Lock Screen, Flashcard, Kuis, dan daftar kata).
 - **10 Bahasa bebas pilih arah (`Dari → Ke`) + tombol Tukar (`⇄`)**: Inggris, Indonesia, Jepang (kanji/kana + romaji), Mandarin (Hanzi + Pinyin), Rusia (Sirilik + transliterasi), Arab (harakat + transliterasi), Jerman, Prancis, Italia, dan Jawa (ngoko).
 - **Tombol silent langsung di widget**: Tap **✓ Hafal** dan **→ Next** di widget Home Screen maupun Lock Screen jalan di background tanpa membuka app (iOS 17 `AppIntents`).
 - **Rotasi kata tepat tiap 1 menit**: WidgetKit Timeline 60 entri otomatis.
-- **320 konsep kosakata A1–C1** (3.200 entri kata + 3.200 contoh kalimat lintas 10 bahasa) + **Tambah Kata Sendiri**.
-- **SRS per bahasa (Box 0–5)**, **🔥 Daily Streak**, **Kuis 5 soal**, **Flashcard**, dan **Audio Pengucapan (TTS)** sesuai bahasa target.
-- **4 Tema Widget**: `Terminal`, `Sticky Note`, `Gradient`, `Flashcard`.
+- **SRS per bahasa (Box 0–5)**, **🔥 Daily Streak**, **Kuis 5 soal**, **Flashcard**, **Audio Pengucapan (TTS)**, dan **4 Tema Widget** (`Terminal`, `Sticky Note`, `Gradient`, `Flashcard`).
 
 ---
 
-## Cara Install ke iPhone
+## Cara Install Mudah ke iPhone
 
-### Opsi A — Punya Mac + Xcode (Paling Cepat)
-1. Install XcodeGen (sekali saja):
-   ```bash
-   brew install xcodegen
+### Opsi 1 — SideStore (1-Tap Source + Auto-Refresh Wi-Fi tanpa PC lagi)
+1. Install **SideStore** sekali di iPhone (`https://sidestore.io`).
+2. Buka SideStore → tab **Sources** → **+** → masukkan:
    ```
-2. Generate dan buka proyek Xcode:
+   https://github.com/Fayzz327/sanvo/releases/download/latest/altstore-source.json
+   ```
+3. Tap **Sanvo → GET** → pilih **Keep App Extensions** agar widget terpasang.
+4. Buat otomatisasi harian di app **Shortcuts** (*Time of Day 22:00 → Refresh All Apps (SideStore)*) supaya masa aktif 7 hari terus ter-refresh otomatis lewat Wi-Fi tanpa perlu laptop lagi.
+
+### Opsi 2 — Sideloadly (Windows / Mac)
+1. Download langsung **[Sanvo.ipa](https://github.com/Fayzz327/sanvo/releases/download/latest/Sanvo.ipa)**.
+2. Buka **Sideloadly** (`https://sideloadly.io`) → seret `Sanvo.ipa` → isi Apple ID → klik **Start**.
+3. Di iPhone: **Settings → General → VPN & Device Management → Trust** + aktifkan **Developer Mode**.
+
+### Opsi 3 — Punya Mac + Xcode (atau Apple Developer Account \$99/thn untuk 1 tahun penuh)
+1. Install XcodeGen: `brew install xcodegen`
+2. Jalankan:
    ```bash
    cd ios-app
    xcodegen generate
    open Sanvo.xcodeproj
    ```
-3. Di Xcode:
-   - Klik proyek **Sanvo** → tab **Signing & Capabilities**.
-   - Pilih **Team** (Apple ID kamu) untuk target **Sanvo** dan **SanvoWidget**.
-   - Jika memakai Apple ID gratis dan Bundle ID sudah terpakai, ubah prefix `com.sanvo` menjadi unik (misal `com.namakamu.sanvo` dan `com.namakamu.sanvo.widget`), serta samakan **App Group** keduanya.
-4. Colok iPhone → pilih iPhone sebagai target → tekan **▶ Run (Cmd+R)**.
-5. Di iPhone: **Settings → General → VPN & Device Management → Trust** akun Apple ID kamu.
+3. Pilih **Team** di tab **Signing & Capabilities** untuk target `Sanvo` dan `SanvoWidget` → tekan **▶ Run (Cmd+R)**.
+   *(Dengan akun Apple Developer berbayar, sertifikat berlaku 1 tahun penuh / bisa masuk TestFlight internal tanpa refresh mingguan.)*
 
-### Opsi B — Tanpa Mac (Windows / Linux via GitHub Actions + SideStore)
-1. Buat repository GitHub baru (bisa Private), lalu push folder proyek ini (`ios-app/` dan `.github/workflows/build-ipa.yml`).
-2. Buka tab **Actions** di GitHub → klik workflow **Build Sanvo IPA** → klik **Run workflow**.
-3. Tunggu ~3–5 menit → download artifact **`Sanvo-iOS-IPA`** (berisi `Sanvo.ipa`).
-4. Install **SideStore** (direkomendasikan karena auto-refresh 7 hari lewat Wi-Fi langsung di iPhone) atau **AltStore** di iPhone.
-5. Buka `Sanvo.ipa` lewat SideStore/AltStore → saat ditanya App Extensions, pilih **Keep App Extensions** agar widget terpasang.
-6. `SharedContainer` otomatis mendeteksi App Group yang di-rewrite oleh SideStore/AltStore sehingga data app & widget langsung sinkron.
-
----
-
-## Pasang Widget & Ganti Bahasa
-- **Ganti Bahasa**: Tap pil bahasa di pojok kiri atas (mis. `EN → ID`) atau buka tab **Menu → Pasangan Bahasa** untuk memilih bebas dari 10 bahasa atau tekan **⇄ Tukar Arah**.
-- **Home Screen**: Tahan layar → **+** → cari **Sanvo** → pilih ukuran **Medium** atau **Large**.
-- **Lock Screen**: Tahan Lock Screen → **Customize** → tap area widget bawah jam → pilih **Sanvo (Rectangular / Inline)**.
+### Opsi 4 — Scriptable (100% Gratis Selamanya Tanpa Expiry & Tanpa PC)
+Jika mau **0-day expiry selamanya tanpa laptop**, install **Scriptable** dari App Store, paste `SanvoInstaller.js` dari root repo ini, lalu tekan **▶ Run**.
