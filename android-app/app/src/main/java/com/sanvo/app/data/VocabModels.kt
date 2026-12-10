@@ -62,7 +62,6 @@ enum class WidgetTheme(val title: String, val subtitle: String) {
 }
 
 @Serializable
-@Serializable
 data class WordVisual(
     val e: String = "\u2728",
     val sf: String = "sparkles",
