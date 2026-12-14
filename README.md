@@ -1,6 +1,19 @@
-# Sanvo
+<p align="center">
+  <img src="assets/icon.png" alt="Sanvo Icon" width="72" />
+</p>
 
-Aplikasi & widget kosakata **10 bahasa** untuk **iPhone (iOS)** dan **Android**, lengkap dengan **visual ilustrasi per kata** (320 konsep A1–C1 × 10 bahasa).
+<h1 align="center">Sanvo</h1>
+
+<p align="center">
+  Aplikasi &amp; widget kosakata <strong>10 bahasa</strong> untuk <strong>iPhone (iOS)</strong> dan <strong>Android</strong>, lengkap dengan <strong>visual ilustrasi per kata</strong> (320 konsep A1–C1 × 10 bahasa).
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4ADE80.svg" alt="License: MIT" /></a>
+  <a href="https://github.com/Fayzz327/sanvo/actions/workflows/build-ipa.yml"><img src="https://github.com/Fayzz327/sanvo/actions/workflows/build-ipa.yml/badge.svg" alt="Build Sanvo IPA" /></a>
+  <a href="https://github.com/Fayzz327/sanvo/actions/workflows/build-apk.yml"><img src="https://github.com/Fayzz327/sanvo/actions/workflows/build-apk.yml/badge.svg" alt="Build Sanvo APK" /></a>
+  <a href="https://github.com/Fayzz327/sanvo/releases/tag/latest"><img src="https://img.shields.io/github/v/release/Fayzz327/sanvo?include_prereleases" alt="Latest Release" /></a>
+</p>
 
 ---
 
@@ -29,7 +42,7 @@ Aplikasi & widget kosakata **10 bahasa** untuk **iPhone (iOS)** dan **Android**,
 #### Opsi B: Scriptable 100% Gratis Selamanya (0-Day Expiry, Tanpa PC, Tanpa Kabel, 10 Bahasa + Visual)
 Jika tidak mau ribet dengan SideStore atau masa 7 hari:
 1. Install **Scriptable** gratis dari App Store.
-2. Buat script baru → copy-paste isi file pendek **[SanvoInstaller.js](SanvoInstaller.js)** (~35 baris) → tekan **▶ Run**.
+2. Buat script baru → copy-paste isi file pendek **[SanvoInstaller.js](SanvoInstaller.js)** (~56 baris) → tekan **▶ Run**.
 3. Otomatis terpasang **`Sanvo.js`** lengkap dengan **10 bahasa + gambar visual per kata** (offline cache).
 4. Pasang widget **Scriptable** di Home Screen / Lock Screen dan pilih script **`Sanvo`**. Aktif selamanya.
 
@@ -49,3 +62,14 @@ Jika tidak mau ribet dengan SideStore atau masa 7 hari:
 - `Sanvo.js` & `SanvoInstaller.js` — Versi Scriptable iOS (gratis selamanya tanpa expiry).
 - `altstore-source.json` — Manifest source SideStore / AltStore.
 - `.github/workflows/` — Auto-build & publish `Sanvo.ipa`, `Sanvo.apk`, dan `altstore-source.json` ke GitHub Releases `latest`.
+
+---
+
+## Kontribusi (Contributing)
+Kontribusi terbuka untuk perbaikan terjemahan (terutama Jawa, Arab, Jepang, Mandarin, Rusia), penambahan kosakata/bahasa baru, dan pengembangan fitur!
+- Baca panduan lengkap di **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+- Ikuti aturan komunitas di **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)**.
+- Laporkan bug atau usulkan kosakata lewat **[GitHub Issues](https://github.com/Fayzz327/sanvo/issues/new/choose)**.
+
+## Lisensi (License)
+Proyek ini berlisensi **[MIT License](LICENSE)** — bebas digunakan, dimodifikasi, dan didistribusikan kembali.

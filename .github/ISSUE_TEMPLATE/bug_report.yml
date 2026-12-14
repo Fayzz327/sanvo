@@ -1,0 +1,39 @@
+name: Bug Report
+description: Laporkan bug atau masalah tampilan widget/aplikasi Sanvo
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - iOS Native (Sanvo.ipa)
+        - Android Native (Sanvo.apk)
+        - Scriptable (Sanvo.js)
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Perangkat & Versi OS
+      placeholder: "Contoh: iPhone 12 (iOS 17.5) atau Samsung A54 (Android 14)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Deskripsi Masalah
+      description: Jelaskan apa yang terjadi dan langkah untuk mengulanginya.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Perilaku yang Diharapkan
+      description: Apa yang seharusnya terjadi?
+    validations:
+      required: false

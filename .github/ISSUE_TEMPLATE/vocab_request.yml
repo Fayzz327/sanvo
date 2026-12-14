@@ -1,0 +1,31 @@
+name: Usul Kosakata / Koreksi Terjemahan
+description: Perbaiki terjemahan 10 bahasa atau usulkan kosakata/bahasa baru
+title: "[Vocab]: "
+labels: ["vocabulary"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Jenis Masukan
+      options:
+        - Koreksi terjemahan / cara baca yang sudah ada
+        - Usul kosakata baru
+        - Usul bahasa baru
+    validations:
+      required: true
+
+  - type: input
+    id: word
+    attributes:
+      label: Kata / Konsep
+      placeholder: "Contoh: neighbor (Jawa) atau 'serendipity'"
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Detail Perbaikan atau Usulan
+      description: Sertakan kata, cara baca (jika non-Latin), dan contoh kalimat alami.
+    validations:
+      required: true
