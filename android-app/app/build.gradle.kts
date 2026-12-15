@@ -10,7 +10,9 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.sanvo.app"
+        val preview = providers.gradleProperty("sanvoPreview").isPresent
+        applicationId = if (preview) "com.sanvo.app.preview.study" else "com.sanvo.app"
+        manifestPlaceholders["sanvoName"] = if (preview) "Sanvo Study" else "Sanvo"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
@@ -56,4 +58,11 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:text-recognition-korean:16.0.1")
+    implementation("com.google.mlkit:text-recognition-japanese:16.0.1")
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
+    testImplementation("junit:junit:4.13.2")
 }

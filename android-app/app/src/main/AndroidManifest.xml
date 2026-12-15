@@ -2,14 +2,23 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@drawable/ic_sanvo_launcher"
-        android:label="Sanvo"
+        android:label="${sanvoName}"
         android:roundIcon="@drawable/ic_sanvo_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Sanvo">
@@ -29,6 +38,11 @@
                 <data android:scheme="sanvo" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".reader.ComicService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <!-- Interactive Home Screen Widget -->
         <receiver
