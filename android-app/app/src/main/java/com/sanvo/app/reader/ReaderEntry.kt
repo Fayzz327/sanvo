@@ -98,9 +98,9 @@ private fun ReaderSheet(dismiss: () -> Unit) {
         containerColor = Color(0xFF101B1E)
     ) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Image(painterResource(R.drawable.ic_savi), null, Modifier.size(64.dp))
@@ -112,26 +112,35 @@ private fun ReaderSheet(dismiss: () -> Unit) {
             if (active != null) {
                 Text("Sesi aktif  ·  ${active.label} → Indonesia", fontWeight = FontWeight.Bold)
                 Text("Buka komik lalu ketuk Savi untuk menerjemahkan. Geser Savi agar tidak menutupi gambar. Tahan Savi untuk berhenti.", color = muted)
-                Button(onClick = {
-                    context.stopService(Intent(context, ComicService::class.java))
-                    dismiss()
-                }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Hentikan sesi") }
             } else {
                 Text("Bahasa komik", fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ComicLanguage.entries.forEach { option ->
                         FilterChip(selected = language == option, enabled = !preparing,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = mint, selectedLabelColor = Color(0xFF0B3227)
+                            ),
                             onClick = { code = option.code; message = null },
                             label = { Text(option.label) })
                     }
                 }
-                Text("Terjemahan ke Bahasa Indonesia", color = mint, fontWeight = FontWeight.Medium)
+                Text("${language.label} → Indonesia", color = mint, fontWeight = FontWeight.Medium)
                 HorizontalDivider(color = Color(0xFF2B4142))
-                Text("Pilih aplikasi komik saat Android meminta izin. Jika berbagi seluruh layar, semua yang terlihat bisa terbaca. Hindari membuka data pribadi.", color = muted)
-                Text("Ketuk Savi untuk menerjemahkan dengan Google. Gambar diproses di HP, tanpa disimpan atau diunggah. Tahan Savi untuk berhenti.", color = muted)
+                Text("Ketuk Savi untuk menerjemahkan dengan Google. Gambar diproses di HP tanpa disimpan atau diunggah. Tahan Savi untuk berhenti.", color = muted, fontSize = 14.sp, lineHeight = 20.sp)
+                Text("Bagikan aplikasi komik saja jika tersedia. Saat berbagi seluruh layar, data pribadi juga bisa terbaca.", color = muted, fontSize = 14.sp, lineHeight = 20.sp)
                 if (prepared != code) {
-                    Text("Model bahasa diunduh saat pertama dipakai (sekitar 30 MB per bahasa). Gunakan Wi-Fi untuk menghemat kuota.", color = muted, fontSize = 13.sp)
+                    Text("Unduhan pertama sekitar 30 MB per bahasa. Gunakan Wi-Fi untuk menghemat kuota.", color = muted, fontSize = 13.sp, lineHeight = 18.sp)
                 }
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (active != null) {
+                Button(onClick = {
+                    context.stopService(Intent(context, ComicService::class.java))
+                    dismiss()
+                }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Hentikan sesi") }
+            } else {
                 message?.let { Text(it, color = Color(0xFFFFC39B)) }
                 if (preparing) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Button(enabled = !preparing, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),

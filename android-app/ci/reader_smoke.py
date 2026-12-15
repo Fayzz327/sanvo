@@ -58,6 +58,11 @@ if __name__ == "__main__":
         tap("Jepang")
         find("Siapkan bahasa Jepang")
         screenshot("savi")
+        # Recreate the sheet on a narrow device. The primary action must stay visible.
+        adb("shell", "wm", "density", "420")
+        time.sleep(2)
+        find("Siapkan bahasa Jepang")
+        screenshot("compact")
         print("Smoke test passed. No screen sharing or model download requested.")
     except Exception:
         screenshot("failure")
