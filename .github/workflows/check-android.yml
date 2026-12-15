@@ -1,0 +1,42 @@
+name: Android PR
+
+on:
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/check-android.yml'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+          cache-read-only: true
+      - name: Test and assemble preview APK
+        working-directory: android-app
+        run: gradle testReleaseUnitTest assembleRelease -PsanvoPreview --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sanvo-Preview
+          path: android-app/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7

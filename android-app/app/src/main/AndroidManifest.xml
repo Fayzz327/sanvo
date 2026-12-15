@@ -9,7 +9,7 @@
     <application
         android:allowBackup="true"
         android:icon="@drawable/ic_sanvo_launcher"
-        android:label="Sanvo"
+        android:label="${sanvoName}"
         android:roundIcon="@drawable/ic_sanvo_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Sanvo">
