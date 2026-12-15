@@ -23,8 +23,11 @@ internal class ReaderOverlay(
     service: Context,
     private val language: ComicLanguage,
     private val translate: () -> Unit,
-    private val stop: () -> Unit
+    private val stop: () -> Unit,
+    private val speak: (String) -> Unit
 ) : AutoCloseable {
+    private val hideMeaning = service.getSharedPreferences("savi", Context.MODE_PRIVATE)
+        .getBoolean("hideMeaning", false)
     private val context = if (Build.VERSION.SDK_INT >= 30) {
         val display = service.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
         service.createDisplayContext(display).createWindowContext(LayoutParams.TYPE_APPLICATION_OVERLAY, null)
@@ -177,7 +180,7 @@ internal class ReaderOverlay(
         val header = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(ImageView(context).apply { setImageResource(R.drawable.ic_savi) }, dp(38), dp(38))
-            addView(label("${language.label} → Indonesia", 15f, mint, true).apply {
+            addView(label(language.route, 15f, mint, true).apply {
                 setPadding(dp(10), 0, 0, 0)
             }, weight())
             if (!busy) addView(action("Tutup") { showMascot() })
@@ -190,11 +193,8 @@ internal class ReaderOverlay(
             val text = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 lines.forEachIndexed { index, line ->
-                    addView(label("${index + 1}   ${line.original}", 14f, muted).apply {
-                        setPadding(0, dp(12), 0, dp(3))
-                    })
-                    addView(label(line.translated, 18f, Color.WHITE, true).apply {
-                        setPadding(0, 0, 0, dp(12))
+                    addView(DialogueCard(context, line, "Dialog ${index + 1}", hideMeaning, speak) {
+                        if (box === current) placePanel(box)
                     })
                     addView(View(context).apply { setBackgroundColor(Color.rgb(41, 63, 65)) }, MATCH_PARENT, dp(1))
                 }

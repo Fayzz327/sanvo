@@ -17,7 +17,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.google.mlkit.nl.translate.Translator
+import com.sanvo.app.data.AppLanguage
+import com.sanvo.app.data.SpeechHelper
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognizer
 import com.sanvo.app.R
@@ -41,7 +42,8 @@ class ComicService : Service() {
     private var capture: TapCapture? = null
     private var overlay: ReaderOverlay? = null
     private var recognizer: TextRecognizer? = null
-    private var translator: Translator? = null
+    private var translator: ComicTranslator? = null
+    private val speaker = lazy { SpeechHelper(this) }
     private var reading: Job? = null
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) { stopSelf() }
@@ -74,8 +76,10 @@ class ComicService : Service() {
             ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF),
                 ContextCompat.RECEIVER_NOT_EXPORTED)
             recognizer = language.recognizer()
-            translator = language.translator()
-            overlay = ReaderOverlay(this, language, { read(language) }, { stopSelf() })
+            translator = ComicTranslator(language)
+            overlay = ReaderOverlay(this, language, { read(language) }, { stopSelf() }) { text ->
+                speaker.value.speak(text, AppLanguage.EN)
+            }
             overlay?.showMascot()
             active = language
             Toast.makeText(this, "Ketuk Savi untuk menerjemahkan. Tahan untuk berhenti.", Toast.LENGTH_LONG).show()
@@ -94,7 +98,7 @@ class ComicService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_reader_status)
-            .setContentTitle("Savi aktif  ·  ${language.label} → Indonesia")
+            .setContentTitle("Savi aktif  ·  ${language.route}")
             .setContentText("Ketuk Savi untuk menerjemahkan dengan Google.")
             .setOngoing(true)
             .addAction(R.drawable.ic_reader_status, "Hentikan sesi", stop)
@@ -124,9 +128,7 @@ class ComicService : Service() {
                     ui.message("Teks belum terbaca. Perbesar balon dialog dan periksa bahasa. Aplikasi yang melindungi layar bisa menghasilkan gambar kosong.")
                     return@launch
                 }
-                val results = lines.take(MAX_BLOCKS).map { source ->
-                    Dialogue(source, model.translate(source).await())
-                }
+                val results = lines.take(MAX_BLOCKS).map { source -> model.read(source) }
                 ui.showResults(results, lines.size > MAX_BLOCKS)
             } catch (_: TimeoutCancellationException) {
                 ui.message("Layar belum terlihat. Buka kembali aplikasi yang dibagikan lalu coba lagi.")
@@ -162,6 +164,7 @@ class ComicService : Service() {
         runCatching { capture?.close() }
         recognizer?.close()
         translator?.close()
+        if (speaker.isInitialized()) speaker.value.shutdown()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }

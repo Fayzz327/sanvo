@@ -36,7 +36,7 @@ jobs:
         run: gradle testReleaseUnitTest assembleRelease -PsanvoPreview --stacktrace --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: Sanvo-Preview
+          name: Sanvo-Study
           path: android-app/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7

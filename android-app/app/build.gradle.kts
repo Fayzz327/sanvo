@@ -11,8 +11,8 @@ android {
 
     defaultConfig {
         val preview = providers.gradleProperty("sanvoPreview").isPresent
-        applicationId = if (preview) "com.sanvo.app.preview" else "com.sanvo.app"
-        manifestPlaceholders["sanvoName"] = if (preview) "Sanvo Preview" else "Sanvo"
+        applicationId = if (preview) "com.sanvo.app.preview.study" else "com.sanvo.app"
+        manifestPlaceholders["sanvoName"] = if (preview) "Sanvo Study" else "Sanvo"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

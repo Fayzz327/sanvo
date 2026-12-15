@@ -1,7 +1,18 @@
 package com.sanvo.app.reader
 
 internal data class ComicBlock(val text: String, val top: Int, val left: Int)
-internal data class Dialogue(val original: String, val translated: String)
+// Only show an extra source line when the original isn't already English.
+internal data class Dialogue(val original: String?, val english: String, val indonesian: String)
+
+internal suspend fun studyDialogue(
+    source: String,
+    toEnglish: (suspend (String) -> String)?,
+    toIndonesian: suspend (String) -> String
+): Dialogue {
+    val english = toEnglish?.invoke(source) ?: source
+    return Dialogue(source.takeIf { toEnglish != null }, english, toIndonesian(english))
+}
+
 internal const val MAX_BLOCKS = 20
 
 // Join OCR line breaks inside a speech bubble. Retain spacing for Latin and Hangul words.

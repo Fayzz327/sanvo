@@ -28,15 +28,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.sanvo.app.R
-import com.google.mlkit.common.model.DownloadConditions
+import com.sanvo.app.data.AppLanguage
+import com.sanvo.app.data.SpeechHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 
 private val mint = Color(0xFF83F3BD)
 private val muted = Color(0xFFBDCFC9)
@@ -56,7 +59,7 @@ internal fun ReaderEntry() {
         Image(painterResource(R.drawable.ic_savi), null, Modifier.size(48.dp))
         Column(Modifier.weight(1f)) {
             Text("Terjemahkan komik", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(if (active == null) "Baca di layar bersama Savi" else "Aktif  ·  ${active.label} → Indonesia",
+            Text(if (active == null) "Belajar bahasa Inggris bersama Savi" else "Aktif  ·  ${active.route}",
                 color = mint, fontSize = 13.sp)
         }
         Icon(Icons.AutoMirrored.Filled.ArrowForward, "Buka penerjemah layar", tint = mint)
@@ -71,6 +74,8 @@ private fun ReaderSheet(dismiss: () -> Unit) {
     val prefs = remember { context.getSharedPreferences("savi", Context.MODE_PRIVATE) }
     val active = ComicService.active
     var code by rememberSaveable { mutableStateOf(prefs.getString("language", null) ?: "ko") }
+    var hideMeaning by rememberSaveable { mutableStateOf(prefs.getBoolean("hideMeaning", false)) }
+    var example by rememberSaveable { mutableStateOf(false) }
     val language = ComicLanguage.entries.firstOrNull { it.code == code } ?: ComicLanguage.KOREAN
     val scope = rememberCoroutineScope()
     var preparing by remember { mutableStateOf(false) }
@@ -84,7 +89,7 @@ private fun ReaderSheet(dismiss: () -> Unit) {
     val projection = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         if (result.resultCode == Activity.RESULT_OK && data != null && Settings.canDrawOverlays(context)) {
-            prefs.edit().putString("language", language.code).apply()
+            prefs.edit().putString("language", language.code).putBoolean("hideMeaning", hideMeaning).apply()
             runCatching {
                 ContextCompat.startForegroundService(context, ComicService.startIntent(context, data, language))
             }.onSuccess { dismiss() }.onFailure { message = "Sesi gagal dimulai. Coba lagi dari Sanvo." }
@@ -110,7 +115,7 @@ private fun ReaderSheet(dismiss: () -> Unit) {
                 }
             }
             if (active != null) {
-                Text("Sesi aktif  ·  ${active.label} → Indonesia", fontWeight = FontWeight.Bold)
+                Text("Sesi aktif  ·  ${active.route}", fontWeight = FontWeight.Bold)
                 Text("Buka komik lalu ketuk Savi untuk menerjemahkan. Geser Savi agar tidak menutupi gambar. Tahan Savi untuk berhenti.", color = muted)
             } else {
                 Text("Bahasa komik", fontWeight = FontWeight.Bold)
@@ -124,7 +129,15 @@ private fun ReaderSheet(dismiss: () -> Unit) {
                             label = { Text(option.label) })
                     }
                 }
-                Text("${language.label} → Indonesia", color = mint, fontWeight = FontWeight.Medium)
+                Text(language.route, color = mint, fontWeight = FontWeight.Medium)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tebak arti dulu", Modifier.weight(1f))
+                    Switch(checked = hideMeaning, onCheckedChange = { hideMeaning = it },
+                        modifier = Modifier.semantics { contentDescription = "Tebak arti dulu" })
+                }
+                OutlinedButton(onClick = { example = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Coba latihan tanpa berbagi layar")
+                }
                 HorizontalDivider(color = Color(0xFF2B4142))
                 Text("Ketuk Savi untuk menerjemahkan dengan Google. Gambar diproses di HP tanpa disimpan atau diunggah. Tahan Savi untuk berhenti.", color = muted, fontSize = 14.sp, lineHeight = 20.sp)
                 Text("Bagikan aplikasi komik saja jika tersedia. Saat berbagi seluruh layar, data pribadi juga bisa terbaca.", color = muted, fontSize = 14.sp, lineHeight = 20.sp)
@@ -151,9 +164,7 @@ private fun ReaderSheet(dismiss: () -> Unit) {
                                 preparing = true
                                 scope.launch {
                                     try {
-                                        language.translator().use {
-                                            it.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
-                                        }
+                                        ComicTranslator(language).use { it.prepare() }
                                         prepared = code
                                     } catch (e: CancellationException) {
                                         throw e
@@ -185,4 +196,29 @@ private fun ReaderSheet(dismiss: () -> Unit) {
             }
         }
     }
+    if (example) PracticeDialog(language) { example = false }
+}
+
+@Composable
+private fun PracticeDialog(language: ComicLanguage, dismiss: () -> Unit) {
+    val context = LocalContext.current
+    val speaker = remember(context) { lazy { SpeechHelper(context) } }
+    DisposableEffect(speaker) {
+        onDispose { if (speaker.isInitialized()) speaker.value.shutdown() }
+    }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        containerColor = Color(0xFF101B1E),
+        title = { Text("Tebak arti dialog") },
+        text = {
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                factory = { viewContext ->
+                    DialogueCard(viewContext, language.example(), language.route, hideMeaning = true,
+                        speak = { speaker.value.speak(it, AppLanguage.EN) })
+                }
+            )
+        },
+        confirmButton = { TextButton(onClick = dismiss) { Text("Selesai") } }
+    )
 }
