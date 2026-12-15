@@ -16,21 +16,31 @@ def screenshot(name):
     (screens / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
 
 
+def tap_node(node):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.attrib["bounds"]))
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+
+
 def find(label):
-    for _ in range(5):
+    for _ in range(7):
         time.sleep(1)
         adb("shell", "uiautomator", "dump", "/sdcard/sanvo.xml")
         tree = ET.fromstring(adb("exec-out", "cat", "/sdcard/sanvo.xml"))
+        # The launcher can stall during cold boot. Never dismiss a Sanvo error.
+        if any("Pixel Launcher" in n.get("text", "") for n in tree.iter("node")):
+            wait = tree.find(".//node[@resource-id='android:id/aerr_wait']")
+            if wait is not None:
+                tap_node(wait)
+                continue
         for node in tree.iter("node"):
-            if label in node.get("text", ""):
+            if label in node.get("text", "") or label in node.get("content-desc", ""):
                 return node
+    print([(n.get("text"), n.get("content-desc")) for n in tree.iter("node")])
     raise AssertionError(f"Missing text: {label}")
 
 
 def tap(label):
-    bounds = find(label).attrib["bounds"]
-    x1, y1, x2, y2 = map(int, re.findall(r"\d+", bounds))
-    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    tap_node(find(label))
 
 
 if __name__ == "__main__":
