@@ -89,6 +89,7 @@ import com.sanvo.app.data.VocabTopic
 import com.sanvo.app.data.WidgetTheme
 import com.sanvo.app.data.WordSnapshot
 import com.sanvo.app.data.WordVisual
+import com.sanvo.app.reader.ReaderEntry
 
 enum class AppTab(val label: String) {
     TODAY("Belajar"),
@@ -335,6 +336,7 @@ private fun TodayScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item(key = "comic-reader") { ReaderEntry() }
         item {
             OutlinedTextField(
                 value = searchQuery,
