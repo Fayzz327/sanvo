@@ -1,0 +1,124 @@
+package com.sanvo.app.reader
+
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+// All coordinates are physical pixels in one capture (or one overlay) at a time.
+internal data class Region(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    val width get() = right - left
+    val height get() = bottom - top
+    val center get() = (left + right) / 2
+    fun move(dy: Int) = copy(top = top + dy, bottom = bottom + dy)
+    fun pad(d: Int) = Region(left - d, top - d, right + d, bottom + d)
+    fun touches(b: Region) =
+        left < b.right && b.left < right && top < b.bottom && b.top < bottom
+    fun union(b: Region) = Region(min(left, b.left), min(top, b.top), max(right, b.right), max(bottom, b.bottom))
+}
+
+internal data class Bubble(val text: String, val bounds: Region, val tail: Int = bounds.bottom)
+
+// A large ML Kit block can include speech from two panels. Group only adjacent, aligned lines.
+internal fun bubbles(lines: List<Bubble>, code: String): List<Bubble> {
+    val groups = mutableListOf<Bubble>()
+    val sorted = lines.sortedWith(compareBy<Bubble> { it.bounds.top }
+        .thenBy { if (code == "ja") -it.bounds.left else it.bounds.left })
+    for (line in sorted) {
+        val b = line.bounds
+        val candidate = groups.indexOfLast {
+            val a = it.bounds
+            val overlap = min(a.right, b.right) - max(a.left, b.left)
+            val gap = b.top - a.bottom
+            gap in -b.height / 5..b.height / 2 &&
+                overlap * 2 >= min(a.width, b.width) &&
+                abs(a.center - b.center) <= max(a.width, b.width) / 3
+        }
+        if (candidate < 0) groups.add(line) else {
+            val above = groups[candidate]
+            groups[candidate] = Bubble(above.text + "\n" + line.text, above.bounds.union(b))
+        }
+    }
+    return groups.mapNotNull { item ->
+        val source = ComicBlock(item.text, item.bounds.top, item.bounds.left)
+        dialogueBlocks(listOf(source), code).firstOrNull()?.let { item.copy(text = it) }
+    }
+}
+
+/** Prefer a centered caption. Never cover a detected line to force a fit. */
+internal fun below(
+    anchor: Region, tail: Int, width: Int, height: Int,
+    viewport: Region, obstacles: List<Region>, spacing: Int
+): Region? {
+    if (width > viewport.width || height > viewport.height || !anchor.touches(viewport)) return null
+    val top = max(anchor.bottom, tail) + spacing
+    val ideal = anchor.center - width / 2
+    val step = max(1, spacing)
+    for (down in 0..3) {
+        val y = top + down * step
+        if (y + height > viewport.bottom) return null
+        for (n in 0..(width / (2 * step))) {
+            val dx = ((n + 1) / 2) * step * (if (n % 2 == 1) -1 else 1)
+            val x = (ideal + dx).coerceIn(viewport.left, viewport.right - width)
+            val box = Region(x, y, x + width, y + height)
+            if (y >= viewport.top && obstacles.none { box.touches(it) }) return box
+        }
+    }
+    return null
+}
+
+// A row contains luminance samples at fixed x positions. The top and bottom
+// system bars are excluded by the caller. Null means an unrelated frame.
+internal class ScrollGrid(val cells: IntArray, val columns: Int, val stride: Int) {
+    fun displacement(next: ScrollGrid): Int? {
+        if (next.cells.size != cells.size || next.columns != columns || next.stride != stride) return null
+        val rows = cells.size / columns
+        if (rows < 18) return null
+        // A blank protected page must clear previous text, even when every sample is masked.
+        val blank = next.cells.count { it < 0 } * 100 > cells.size * 94
+        val wasBlank = cells.count { it < 0 } * 100 > cells.size * 94
+        if (blank != wasBlank) return null
+        if (blank) return 0
+        val limit = rows / 3
+        var changes = 0
+        for (i in cells.indices) {
+            if (cells[i] >= 0 && next.cells[i] >= 0 && abs(cells[i] - next.cells[i]) > 24) changes++
+        }
+        if (changes * 250 < cells.size) return 0
+        // Compare only textured points. Blank gutters should not outweigh the dialogue.
+        val points = IntArray(700)
+        var count = 0
+        val skip = max(1, cells.size / 4000)
+        for (i in columns until cells.size - columns step skip) {
+            if (cells[i] < 0 || cells[i - columns] < 0 || cells[i + columns] < 0) continue
+            if (abs(cells[i] - cells[i - columns]) + abs(cells[i] - cells[i + columns]) < 22) continue
+            points[count++] = i
+            if (count == points.size) break
+        }
+        if (count < 8) return null
+        var best = Int.MAX_VALUE
+        var offset = 0
+        var stationary = Int.MAX_VALUE
+        for (dy in -limit..limit) {
+            var total = 0
+            var valid = 0
+            val delta = dy * columns
+            for (index in 0 until count) {
+                val i = points[index]
+                val j = i + delta
+                if (j !in cells.indices || next.cells[j] < 0) continue
+                total += min(72, abs(cells[i] - next.cells[j]))
+                valid++
+            }
+            if (valid * 2 < count) continue
+            val score = total * 100 / valid + abs(dy)
+            if (dy == 0) stationary = score
+            if (score < best) {
+                best = score
+                offset = dy
+            }
+        }
+        if (offset == 0 && best < 1000 && changes < cells.size / 10) return 0
+        if (best > 3000 || offset == 0 || best > stationary * 0.87) return null
+        return offset * stride
+    }
+}

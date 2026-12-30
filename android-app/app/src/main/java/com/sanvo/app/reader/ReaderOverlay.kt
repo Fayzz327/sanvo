@@ -44,6 +44,29 @@ internal class ReaderOverlay(
     private var float: ObjectAnimator? = null
     private var panelAtTop = false
     private var mascotVisible = false
+    private var auto = false
+    private var paused = false
+
+    fun setLiveState(isPaused: Boolean) {
+        auto = true
+        paused = isPaused
+        if (mascotVisible) updateMascot(checkNotNull(current))
+    }
+
+    fun mascotBounds(): Region? {
+        val icon = current ?: return null
+        if (!mascotVisible) return null
+        val pos = IntArray(2)
+        icon.getLocationOnScreen(pos)
+        return Region(pos[0], pos[1], pos[0] + size, pos[1] + size).pad(dp(5))
+    }
+
+    private fun updateMascot(icon: View) {
+        if (!auto) return
+        icon.alpha = if (paused) 0.6f else 1f
+        val action = if (paused) "Lanjutkan" else "Jeda"
+        icon.contentDescription = "Savi. $action terjemahan otomatis. Tekan lama untuk berhenti."
+    }
 
     private fun params(w: Int, h: Int, position: Int) = LayoutParams(w, h,
         LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -124,6 +147,7 @@ internal class ReaderOverlay(
             }
             true
         }
+        updateMascot(icon)
         if (attach(icon, layout)) {
             mascotVisible = true
             if (ValueAnimator.areAnimatorsEnabled()) {

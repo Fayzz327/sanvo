@@ -76,6 +76,8 @@ private fun ReaderSheet(dismiss: () -> Unit) {
     var code by rememberSaveable { mutableStateOf(prefs.getString("language", null) ?: "ko") }
     var hideMeaning by rememberSaveable { mutableStateOf(prefs.getBoolean("hideMeaning", false)) }
     var example by rememberSaveable { mutableStateOf(false) }
+    var automatic by rememberSaveable { mutableStateOf(false) }
+    var demo by rememberSaveable { mutableStateOf(false) }
     val language = ComicLanguage.entries.firstOrNull { it.code == code } ?: ComicLanguage.KOREAN
     val scope = rememberCoroutineScope()
     var preparing by remember { mutableStateOf(false) }
@@ -91,7 +93,7 @@ private fun ReaderSheet(dismiss: () -> Unit) {
         if (result.resultCode == Activity.RESULT_OK && data != null && Settings.canDrawOverlays(context)) {
             prefs.edit().putString("language", language.code).putBoolean("hideMeaning", hideMeaning).apply()
             runCatching {
-                ContextCompat.startForegroundService(context, ComicService.startIntent(context, data, language))
+                ContextCompat.startForegroundService(context, ComicService.startIntent(context, data, language, automatic))
             }.onSuccess { dismiss() }.onFailure { message = "Sesi gagal dimulai. Coba lagi dari Sanvo." }
         } else {
             canDraw = Settings.canDrawOverlays(context)
@@ -116,7 +118,10 @@ private fun ReaderSheet(dismiss: () -> Unit) {
             }
             if (active != null) {
                 Text("Sesi aktif  ·  ${active.route}", fontWeight = FontWeight.Bold)
-                Text("Buka komik lalu ketuk Savi untuk menerjemahkan. Geser Savi agar tidak menutupi gambar. Tahan Savi untuk berhenti.", color = muted)
+                Text(if (ComicService.automatic) {
+                    if (ComicService.paused) "Dijeda. Ketuk Savi untuk melanjutkan. Tahan untuk berhenti."
+                    else "Buka komik dan gulir seperti biasa. Ketuk Savi untuk jeda. Tahan untuk berhenti."
+                } else "Buka komik lalu ketuk Savi untuk menerjemahkan. Geser Savi agar tidak menutupi gambar. Tahan Savi untuk berhenti.", color = muted)
             } else {
                 Text("Bahasa komik", fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,15 +136,29 @@ private fun ReaderSheet(dismiss: () -> Unit) {
                 }
                 Text(language.route, color = mint, fontWeight = FontWeight.Medium)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Tebak arti dulu", Modifier.weight(1f))
-                    Switch(checked = hideMeaning, onCheckedChange = { hideMeaning = it },
-                        modifier = Modifier.semantics { contentDescription = "Tebak arti dulu" })
+                    Text("Otomatis saat digulir", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                    Switch(checked = automatic, onCheckedChange = { automatic = it },
+                        modifier = Modifier.semantics { contentDescription = "Mode otomatis" })
                 }
-                OutlinedButton(onClick = { example = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Coba latihan tanpa berbagi layar")
+                if (!automatic) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Tebak arti dulu", Modifier.weight(1f))
+                        Switch(checked = hideMeaning, onCheckedChange = { hideMeaning = it },
+                            modifier = Modifier.semantics { contentDescription = "Tebak arti dulu" })
+                    }
+                    OutlinedButton(onClick = { example = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Coba latihan tanpa berbagi layar")
+                    }
+                } else {
+                    Text("Savi membaca layar selama sesi dan menaruh terjemahan di bawah dialog jika ada ruang. Ketuk Savi untuk jeda atau lanjut. Tahan untuk berhenti.",
+                        color = muted, fontSize = 14.sp, lineHeight = 20.sp)
+                    OutlinedButton(onClick = { demo = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Coba komik bergulir")
+                    }
                 }
                 HorizontalDivider(color = Color(0xFF2B4142))
-                Text("Ketuk Savi untuk menerjemahkan dengan Google. Gambar diproses di HP tanpa disimpan atau diunggah. Tahan Savi untuk berhenti.", color = muted, fontSize = 14.sp, lineHeight = 20.sp)
+                if (!automatic) Text("Ketuk Savi untuk menerjemahkan dengan Google. Tahan Savi untuk berhenti.", color = muted, fontSize = 14.sp, lineHeight = 20.sp)
+                Text("Google menerjemahkan di HP. Sanvo tidak menyimpan atau mengunggah gambar.", color = muted, fontSize = 14.sp, lineHeight = 20.sp)
                 Text("Bagikan aplikasi komik saja jika tersedia. Saat berbagi seluruh layar, data pribadi juga bisa terbaca.", color = muted, fontSize = 14.sp, lineHeight = 20.sp)
                 if (prepared != code) {
                     Text("Unduhan pertama sekitar 30 MB per bahasa. Gunakan Wi-Fi untuk menghemat kuota.", color = muted, fontSize = 13.sp, lineHeight = 18.sp)
@@ -190,6 +209,7 @@ private fun ReaderSheet(dismiss: () -> Unit) {
                         preparing -> "Menyiapkan bahasa…"
                         prepared != code -> "Siapkan bahasa ${language.label}"
                         !canDraw -> "Izinkan Savi tampil di layar"
+                        automatic -> "Mulai terjemahan otomatis"
                         else -> "Mulai sesi baca"
                     }, fontWeight = FontWeight.Bold)
                 }
@@ -197,6 +217,7 @@ private fun ReaderSheet(dismiss: () -> Unit) {
         }
     }
     if (example) PracticeDialog(language) { example = false }
+    if (demo) ScrollDemo { demo = false }
 }
 
 @Composable

@@ -26,6 +26,7 @@ import com.sanvo.app.data.VocabTopic
 import com.sanvo.app.data.WidgetTheme
 import com.sanvo.app.data.WordSnapshot
 import com.sanvo.app.ui.AppTab
+import com.sanvo.app.reader.ComicService
 import com.sanvo.app.ui.SanvoAppRoot
 import com.sanvo.app.unlock.UnlockMonitorService
 import com.sanvo.app.widget.SanvoWidgetProvider
@@ -102,6 +103,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ComicService.homeVisible.value = true
+    }
+
+    override fun onStop() {
+        ComicService.homeVisible.value = false
+        super.onStop()
     }
 
     override fun onResume() {

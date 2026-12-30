@@ -49,7 +49,7 @@ if __name__ == "__main__":
     screens = Path("build/screens")
     screens.mkdir(exist_ok=True, parents=True)
     try:
-        adb("shell", "am", "start", "-W", "-n", "com.sanvo.app.preview.study/com.sanvo.app.MainActivity")
+        adb("shell", "am", "start", "-W", "-n", "com.sanvo.app.preview.live/com.sanvo.app.MainActivity")
         find("Terjemahkan komik")
         screenshot("home")
         tap("Terjemahkan komik")
@@ -77,6 +77,23 @@ if __name__ == "__main__":
         tap("Selesai")
         tap("Jepang")
         find("Siapkan bahasa Jepang")
+        tap("Mode otomatis")
+        find("Coba komik bergulir")
+        screenshot("auto")
+        tap("Coba komik bergulir")
+        find("Tunggu aku!")
+        def top_of_second_caption():
+            box = find("Kita mau ke mana?").attrib["bounds"]
+            return int(re.findall(r"\d+", box)[1])
+        before = top_of_second_caption()
+        screenshot("comic")
+        adb("shell", "input", "swipe", "340", "970", "340", "590", "800")
+        after = top_of_second_caption()
+        assert after < before - 100, (before, after)
+        screenshot("scrolled")
+        tap("Tutup contoh")
+        tap("Mode otomatis")
+        find("Tebak arti dulu")
         # Recreate the sheet on a narrow device. The primary action must stay visible.
         adb("shell", "wm", "density", "420")
         time.sleep(2)

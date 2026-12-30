@@ -9,25 +9,36 @@ import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeout
 import kotlin.math.roundToInt
 
-/** Main-thread only. One projection, one virtual display, a fresh surface per tap. */
+/** One user grant and one virtual display. Manual and live readers are mutually exclusive. */
 internal class TapCapture(
     private val projection: MediaProjection,
     private val density: Int,
+    private val onVisibility: (Boolean) -> Unit,
+    private val onResize: () -> Unit,
     private val onStop: () -> Unit
 ) : AutoCloseable {
     private val main = Handler(Looper.getMainLooper())
     private var display: VirtualDisplay? = null
     private var width = 0
     private var height = 0
+    private var stream: ImageReader? = null
+    private var held: Image? = null
+    private var cancelStream: (() -> Unit)? = null
+    private var closed = false
     private val callback = object : MediaProjection.Callback() {
         override fun onStop() = this@TapCapture.onStop()
 
         override fun onCapturedContentResize(width: Int, height: Int) {
             resize(width, height)
+        }
+
+        override fun onCapturedContentVisibilityChanged(isVisible: Boolean) {
+            if (!closed) onVisibility(isVisible)
         }
     }
 
@@ -41,10 +52,106 @@ internal class TapCapture(
     }
 
     fun resize(w: Int, h: Int) {
-        if (w <= 0 || h <= 0) return
-        val scale = minOf(1f, 2400f / maxOf(w, h), 1440f / minOf(w, h))
+        if (closed || w <= 0 || h <= 0) return
+        val scale = minOf(1f, 2160f / maxOf(w, h), 1080f / minOf(w, h))
+        val oldWidth = width
+        val oldHeight = height
         width = (w * scale).roundToInt().coerceAtLeast(1)
         height = (h * scale).roundToInt().coerceAtLeast(1)
+        if (display != null && (oldWidth != width || oldHeight != height)) onResize()
+    }
+
+    fun pause() {
+        cancelStream?.invoke()
+        cancelStream = null
+        held?.close()
+        held = null
+        stream?.let {
+            stream = null
+            it.setOnImageAvailableListener(null, null)
+            runCatching { display?.setSurface(null) }
+            it.close()
+        }
+    }
+
+    private fun Image.sample(): ScrollGrid {
+        val plane = planes.first()
+        val bytes = plane.buffer
+        val columns = 42
+        val stride = (height / 600).coerceAtLeast(2)
+        val margin = height / 16
+        val rows = (height - 2 * margin) / stride
+        val data = IntArray(rows * columns)
+        for (row in 0 until rows) {
+            val base = (margin + row * stride) * plane.rowStride
+            for (col in 0 until columns) {
+                val x = (col + 1) * width / (columns + 1)
+                val i = base + x * plane.pixelStride
+                val luminance = ((bytes[i].toInt() and 255) + 2 * (bytes[i + 1].toInt() and 255) +
+                    (bytes[i + 2].toInt() and 255)) / 4
+                // Secure overlay rectangles are black in a full-display capture.
+                data[row * columns + col] = if (luminance <= 2 && margin > 8 &&
+                    bytes[i - 8 * plane.rowStride].toInt() == 0 &&
+                    bytes[i + 8 * plane.rowStride].toInt() == 0) -1 else luminance
+            }
+        }
+        return ScrollGrid(data, columns, stride)
+    }
+
+    fun follow(moved: (Int?) -> Unit, settled: (Bitmap) -> Unit) {
+        pause()
+        val output = checkNotNull(display)
+        output.resize(width, height, density)
+        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
+        stream = reader
+        var previous: ScrollGrid? = null
+        var last = 0L
+        var dirty = false
+        val deliver = Runnable {
+            val image = held ?: return@Runnable
+            held = null
+            dirty = false
+            if (stream !== reader) { image.close(); return@Runnable }
+            try {
+                settled(image.use { it.copyPixels() })
+            } catch (_: Exception) { onStop() }
+        }
+        val checkFrame = Runnable {
+            if (stream !== reader) return@Runnable
+            val image = held ?: return@Runnable
+            try {
+                last = SystemClock.uptimeMillis()
+                val grid = image.sample()
+                val dy = previous?.displacement(grid)
+                if (dy != 0) {
+                    previous = grid
+                    moved(dy)
+                    dirty = true
+                    main.removeCallbacks(deliver)
+                    main.postDelayed(deliver, 180)
+                }
+                if (!dirty) {
+                    held = null
+                    image.close()
+                }
+            } catch (_: Exception) { onStop() }
+        }
+        cancelStream = {
+            main.removeCallbacks(checkFrame)
+            main.removeCallbacks(deliver)
+        }
+        reader.setOnImageAvailableListener({ source ->
+            if (source !== stream) return@setOnImageAvailableListener
+            try {
+                val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
+                held?.close()
+                held = image
+                // Check at most every 46 ms, including the last frame of a flick.
+                main.removeCallbacks(checkFrame)
+                main.postAtTime(checkFrame, last + 46L)
+            } catch (_: Exception) { onStop() }
+        }, main)
+        output.setSurface(reader.surface)
     }
 
     suspend fun frame(): Bitmap {
@@ -95,6 +202,8 @@ internal class TapCapture(
     }
 
     override fun close() {
+        closed = true
+        pause()
         projection.unregisterCallback(callback)
         display?.release()
         display = null
