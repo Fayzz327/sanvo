@@ -5,28 +5,13 @@ import android.graphics.Color
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognizer
 import kotlinx.coroutines.tasks.await
-import kotlin.math.max
-import kotlin.math.min
 
 internal data class Page(val width: Int, val height: Int, val lines: List<Region>, val bubbles: List<Bubble>)
 
-// Look for a dark outline across a light bubble, just below the last text line.
-// Fall back to the OCR boundary for borderless balloons and drawn lettering.
-private fun Bitmap.bottomEdge(r: Region): Int {
-    val limit = min(height - 1, r.bottom + min(width / 10, max(width / 40, r.height)))
-    val start = r.bottom + max(1, width / 300)
-    if (start >= limit || r.width < 8) return r.bottom
-    fun bright(y: Int): Int {
-        var count = 0
-        for (i in 1..7) {
-            val point = (r.left + i * r.width / 8).coerceIn(0, width - 1)
-            if (Color.green(getPixel(point, y)) > 185) count++
-        }
-        return count
-    }
-    if (bright(start) < 5) return r.bottom
-    for (row in start + 1..limit) if (bright(row) <= 3) return row
-    return r.bottom
+// Use the central part of the balloon. Its sides often curve up before its base.
+private fun Bitmap.bottomEdge(r: Region) = findBalloonBottom(r, width, height) { x, y ->
+    val pixel = getPixel(x, y)
+    (Color.red(pixel) + 2 * Color.green(pixel) + Color.blue(pixel)) / 4
 }
 
 // Ownership of bitmap transfers here, including when a newer page cancels the coroutine.

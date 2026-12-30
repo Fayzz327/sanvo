@@ -44,6 +44,27 @@ internal fun bubbles(lines: List<Bubble>, code: String): List<Bubble> {
     }
 }
 
+internal fun findBalloonBottom(r: Region, width: Int, height: Int, luma: (Int, Int) -> Int): Int {
+    if (r.width < 8 || r.bottom !in 0 until height) return r.bottom
+    val start = r.bottom + max(1, width / 300)
+    val limit = min(height - 1, r.bottom + min(width / 5, max(width / 8, r.height * 3)))
+    if (start >= limit) return r.bottom
+    val boundaries = mutableListOf<Int>()
+    for (i in -3..3) {
+        val x = (r.center + i * r.width / 16).coerceIn(0, width - 1)
+        if (luma(x, start) < 190) continue
+        for (y in start + 1..limit) {
+            if (luma(x, y) < 165) {
+                boundaries.add(y)
+                break
+            }
+        }
+    }
+    if (boundaries.size < 4) return r.bottom
+    boundaries.sort()
+    return boundaries[boundaries.size / 2] + max(1, width / 160)
+}
+
 /** Prefer a centered caption. Never cover a detected line to force a fit. */
 internal fun below(
     anchor: Region, tail: Int, width: Int, height: Int,
@@ -118,7 +139,10 @@ internal class ScrollGrid(val cells: IntArray, val columns: Int, val stride: Int
                 offset = dy
             }
         }
-        if (offset == 0 && best < 1000 && changes < cells.size / 10) return 0
+        // A sub-stride nudge falls between two samples. Keep the previous reference
+        // so that successive small movements accumulate instead of erasing captions.
+        if (abs(offset) <= 1 && stationary < 3000 && changes < cells.size / 10 &&
+            (offset == 0 || best > stationary * 0.82)) return 0
         if (best > 3000 || offset == 0 || best > stationary * 0.87) return null
         return offset * stride
     }

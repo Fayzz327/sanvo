@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color as UiColor
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -92,9 +93,10 @@ internal fun ScrollDemo(dismiss: () -> Unit) {
                 Text("Contoh komik", color = UiColor.White, fontSize = 18.sp, modifier = Modifier.weight(1f))
                 TextButton(onClick = dismiss) { Text("Tutup contoh") }
             }
-            AndroidView(modifier = Modifier.fillMaxWidth().weight(1f), factory = { context ->
+            AndroidView(modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds(), factory = { context ->
                 val page = FrameLayout(context)
                 ScrollView(context).apply {
+                    isVerticalScrollBarEnabled = false
                     addView(page, MATCH_PARENT, 1)
                     doOnLayout { viewport ->
                         val w = viewport.width
@@ -130,7 +132,8 @@ internal fun ScrollDemo(dismiss: () -> Unit) {
                     }
                 }
             })
-            Text(status, color = UiColor(0xFFAEF4D4), fontSize = 13.sp, modifier = Modifier.padding(14.dp))
+            Text(status, color = UiColor(0xFFAEF4D4), fontSize = 13.sp,
+                modifier = Modifier.fillMaxWidth().background(UiColor(0xFF0C191E)).padding(14.dp))
         }
     }
 }

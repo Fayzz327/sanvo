@@ -8,6 +8,16 @@ class ReadingGeometryTest {
     private val view = Region(0, 0, 400, 800)
     private val anchor = Region(100, 150, 230, 180)
 
+    @Test fun wideBalloonHasSpaceBetweenLastLetterAndOutline() {
+        val bottom = findBalloonBottom(anchor, 720, 1600) { _, y ->
+            if (y in 250..253) 40 else 255
+        }
+        assertTrue(bottom > 250)
+        val caption = below(anchor, bottom, 190, 56, view, listOf(anchor), 6)!!
+        assertTrue(caption.top > 253)
+        assertEquals(anchor.bottom, findBalloonBottom(anchor, 720, 1600) { _, _ -> 255 })
+    }
+
     @Test fun centeredBelowBubbleBorder() {
         val box = below(anchor, 215, 160, 50, view, listOf(anchor), 6)!!
         assertEquals(anchor.center, box.center)
@@ -46,6 +56,18 @@ class ReadingGeometryTest {
         assertEquals(0, frame(10).displacement(frame(10)))
         assertNull(frame(10).displacement(frame(110)))
         assertNull(frame(10).displacement(ScrollGrid(IntArray(180 * columns) { -1 }, columns, 3)))
+    }
+
+    @Test fun smallNudgesKeepTheReferenceUntilMotionIsMeasurable() {
+        val cols = 42
+        val source = IntArray(cols * 180) { if ((it / cols) % 21 == 8) 75 else 220 }
+        val halfStep = source.mapIndexed { index, value ->
+            if (index / cols % 21 == 8) value + 32 else value
+        }.toIntArray()
+        val initial = ScrollGrid(source, cols, 2)
+        assertEquals(0, initial.displacement(ScrollGrid(halfStep, cols, 2)))
+        val moved = IntArray(source.size) { i -> if (i >= cols) source[i - cols] else 220 }
+        assertEquals(2, initial.displacement(ScrollGrid(moved, cols, 2)))
     }
 
     @Test fun noOverlapAcrossManyNarrowScreens() {

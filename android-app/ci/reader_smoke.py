@@ -81,7 +81,12 @@ if __name__ == "__main__":
         find("Coba komik bergulir")
         screenshot("auto")
         tap("Coba komik bergulir")
-        find("Tunggu aku!")
+        first_label = find("Tunggu aku!")
+        art_bounds = find("Empat dialog contoh").attrib["bounds"]
+        left, top, right, _ = map(int, re.findall(r"\d+", art_bounds))
+        first_y = int(re.findall(r"\d+", first_label.attrib["bounds"])[1])
+        # The first balloon ends 124 design units down a 400-unit-wide page.
+        assert first_y > top + (right - left) * 124 / 400, (first_y, art_bounds)
         def top_of_second_caption():
             box = find("Kita mau ke mana?").attrib["bounds"]
             return int(re.findall(r"\d+", box)[1])
