@@ -85,16 +85,17 @@ internal class ScrollGrid(val cells: IntArray, val columns: Int, val stride: Int
         }
         if (changes * 250 < cells.size) return 0
         // Compare only textured points. Blank gutters should not outweigh the dialogue.
-        val points = IntArray(700)
-        var count = 0
-        val skip = max(1, cells.size / 4000)
-        for (i in columns until cells.size - columns step skip) {
+        val points = IntArray(cells.size)
+        var textured = 0
+        for (i in columns until cells.size - columns) {
             if (cells[i] < 0 || cells[i - columns] < 0 || cells[i + columns] < 0) continue
             if (abs(cells[i] - cells[i - columns]) + abs(cells[i] - cells[i + columns]) < 22) continue
-            points[count++] = i
-            if (count == points.size) break
+            points[textured++] = i
         }
+        // Distribute samples over the page. The first rows can leave the viewport together.
+        val count = min(700, textured)
         if (count < 8) return null
+        for (i in 0 until count) points[i] = points[i * textured / count]
         var best = Int.MAX_VALUE
         var offset = 0
         var stationary = Int.MAX_VALUE

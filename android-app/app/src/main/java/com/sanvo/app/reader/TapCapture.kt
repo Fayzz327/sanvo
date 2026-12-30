@@ -91,8 +91,8 @@ internal class TapCapture(
                     (bytes[i + 2].toInt() and 255)) / 4
                 // Secure overlay rectangles are black in a full-display capture.
                 data[row * columns + col] = if (luminance <= 2 && margin > 8 &&
-                    bytes[i - 8 * plane.rowStride].toInt() == 0 &&
-                    bytes[i + 8 * plane.rowStride].toInt() == 0) -1 else luminance
+                    (bytes[i - 8 * plane.rowStride].toInt() == 0 ||
+                    bytes[i + 8 * plane.rowStride].toInt() == 0)) -1 else luminance
             }
         }
         return ScrollGrid(data, columns, stride)
