@@ -17,11 +17,32 @@
 
 ---
 
-## Install Mudah (1-Tap Download)
+## Baca komik bersama Savi
 
-### 1. Android — 1-Tap & Gratis Selamanya
+Di tab **Belajar**, pilih **Terjemahkan komik**. Pilih bahasa Inggris, Korea, Jepang atau Mandarin. Teks asli tetap terlihat. Untuk komik non-Inggris, Savi juga menampilkan bahasa Inggris sebelum arti Indonesia. Terjemahan mesin bisa keliru, terutama pada tulisan vertikal, efek suara dan dialog yang berdempetan.
+
+| Perangkat | Cara memakai |
+| --- | --- |
+| Android | Aktifkan **Otomatis saat digulir**, siapkan bahasa, izinkan tampilan di atas aplikasi lain lalu mulai sesi. Pilih aplikasi komik di dialog berbagi layar jika tersedia. Ketuk Savi untuk menjeda, tahan untuk berhenti. |
+| iPhone atau iPad dengan iOS/iPadOS 18+ | Pilih hingga empat gambar komik yang boleh dibaca. Savi membaca gambar di dalam Sanvo dan menyisipkan ruang untuk arti di bawah dialog. Ketuk ikon suara untuk mendengarkan bahasa Inggris. Fitur kosakata tetap mendukung iOS 17. |
+
+**Batasan Android** — Savi mengukur perubahan layar saat digulir. Saat gerakan terlalu cepat, teks tidak terbaca, atau ruang di bawah dialog terlalu sempit, terjemahan bisa menghilang. Gambar yang dilindungi aplikasi mungkin tidak dapat dibaca. Jangan bagikan layar berisi informasi pribadi.
+
+**Privasi** — Pengenalan teks dan terjemahan menggunakan ML Kit di Android dan Vision serta Translation di iOS. Unduhan model pertama memerlukan internet. Sanvo tidak menyimpan rekaman layar. Di iPhone, pembaca ini bekerja di dalam Sanvo dan tidak menggambar di atas aplikasi WEBTOON.
+
+### Menguji perubahan sebelum rilis
+
+Di [pull request](https://github.com/Fayzz327/sanvo/pull/1), buka **Checks** lalu lihat artefak dari run Android atau iOS. APK pratinjau memakai ID aplikasi terpisah. IPA belum ditandatangani dan perlu penandatanganan untuk dipasang di perangkat. Artefak tersedia selama tujuh hari. Tautan rilis di bawah mengikuti versi yang sudah diterbitkan.
+
+- **Android PR** menjalankan pengujian unit dan membuka halaman contoh di emulator.
+- **iOS PR** memeriksa susunan gambar, membangun aplikasi dan widget, lalu membuka contoh di simulator.
+- Dialog contoh memakai arti yang sudah disiapkan. Untuk menguji otomatisasi Android, pilih halaman baru di aplikasi pembaca, tunggu tanpa mengetuk Savi, lalu gulir perlahan dan cepat. Periksa posisi setiap arti terhadap teks aslinya sebelum, selama, dan sesudah gerakan. Di iOS, uji terjemahan pada perangkat fisik dengan gambar sendiri.
+
+## Memasang versi rilis
+
+### 1. Android
 1. Download langsung: **[Sanvo.apk (Latest Release)](https://github.com/Fayzz327/sanvo/releases/download/latest/Sanvo.apk)**
-2. Tap file `Sanvo.apk` → izinkan install → selesai (aktif selamanya).
+2. Buka berkas `Sanvo.apk` dan ikuti petunjuk pemasangan Android.
 3. Pasang widget **Sanvo** di Home Screen, dan aktifkan **"Muncul tiap buka layar"** di tab Menu agar kosakata + gambar muncul tiap buka HP.
 
 ---
