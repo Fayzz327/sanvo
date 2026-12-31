@@ -10,7 +10,6 @@ import android.hardware.input.InputManager
 import android.os.Build
 import android.util.DisplayMetrics
 import android.view.*
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager.LayoutParams
 import android.widget.FrameLayout
@@ -60,7 +59,7 @@ internal class LiveCaptions(service: Context, private val demo: FrameLayout? = n
                 gravity = Gravity.CENTER
                 includeFontPadding = false
                 setPadding(0, 0, 0, dp(3))
-            }, MATCH_PARENT, WRAP_CONTENT)
+            }, WRAP_CONTENT, WRAP_CONTENT)
         }
         if (line.original != null) addText(line.english, true)
         addText(line.indonesian, false)
@@ -69,8 +68,11 @@ internal class LiveCaptions(service: Context, private val demo: FrameLayout? = n
             contentDescription = "Powered by Google Translate"
             scaleType = ImageView.ScaleType.FIT_CENTER
         }, dp(121), dp(11))
-        content.measure(View.MeasureSpec.makeMeasureSpec(maxWidth, View.MeasureSpec.AT_MOST),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        // The logo has a fixed width. Let longer text determine the width too,
+        // then measure wrapping at the exact width passed to WindowManager.
+        val freeHeight = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        content.measure(View.MeasureSpec.makeMeasureSpec(maxWidth, View.MeasureSpec.AT_MOST), freeHeight)
+        content.measure(View.MeasureSpec.makeMeasureSpec(content.measuredWidth, View.MeasureSpec.EXACTLY), freeHeight)
         return content
     }
 
