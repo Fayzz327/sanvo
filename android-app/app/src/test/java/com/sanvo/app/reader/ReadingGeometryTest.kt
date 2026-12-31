@@ -46,6 +46,16 @@ class ReadingGeometryTest {
         assertEquals(Region(5, 10, 85, 53), result.last().bounds)
     }
 
+    @Test fun blackFramesClearLabelsAndResumeOnDarkPagesWithText() {
+        val blocked = ScrollGrid(IntArray(4200) { -1 }, 42, 2)
+        val night = ScrollGrid(IntArray(4200) { if (it in 1400..1480) 245 else -1 }, 42, 2)
+        assertTrue(blocked.blackFrame)
+        assertFalse(night.blackFrame)
+        assertNull(night.displacement(blocked))
+        assertEquals(0, blocked.displacement(blocked))
+        assertNull(blocked.displacement(night))
+    }
+
     @Test fun followsVerticalScrollInBothDirections() {
         val columns = 42
         val rng = Random(12)

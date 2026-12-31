@@ -150,7 +150,7 @@ private fun ReaderSheet(dismiss: () -> Unit) {
                         Text("Coba latihan tanpa berbagi layar")
                     }
                 } else {
-                    Text("Savi membaca layar selama sesi dan menaruh terjemahan di bawah dialog jika ada ruang. Ketuk Savi untuk jeda atau lanjut. Tahan untuk berhenti.",
+                    Text("Arti muncul di bawah dialog jika ada ruang. Halaman yang memblokir tangkapan layar tidak terbaca. Ketuk Savi untuk jeda atau lanjut. Tahan untuk berhenti.",
                         color = muted, fontSize = 14.sp, lineHeight = 20.sp)
                     OutlinedButton(onClick = { demo = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Coba komik bergulir")

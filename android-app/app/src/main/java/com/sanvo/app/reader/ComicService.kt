@@ -53,6 +53,7 @@ class ComicService : Service() {
     private var reading: Job? = null
     private var captions: LiveCaptions? = null
     private var visible = true
+    private var warnedAboutBlankFrame = false
     private val cache = object : LinkedHashMap<String, Dialogue>(80, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Dialogue>?) = size > 80
     }
@@ -162,6 +163,11 @@ class ComicService : Service() {
             session.follow(moved = { dy ->
                 reading?.cancel()
                 layer.shift(dy)
+            }, blank = {
+                if (!warnedAboutBlankFrame) {
+                    warnedAboutBlankFrame = true
+                    Toast.makeText(this, "Layar terbaca hitam. Halaman mungkin dilindungi. Coba gambar lain yang bisa dibagikan.", Toast.LENGTH_LONG).show()
+                }
             }, settled = { bitmap ->
                 reading?.cancel()
                 reading = scope.launch {

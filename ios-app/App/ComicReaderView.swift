@@ -26,11 +26,15 @@ struct ComicReaderView: View {
                         ForEach(ComicSource.allCases, id: \.self) { lang in
                             Text(lang.title).tag(lang)
                         }
-                    }.tint(mint)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .tint(mint)
                     Image(systemName: "arrow.right").foregroundStyle(.secondary)
                     Text(language == .english ? "Indonesia" : "Inggris + Indonesia")
                         .font(.subheadline.weight(.medium))
-                    Spacer()
+                        .minimumScaleFactor(0.85)
+                        .lineLimit(2)
+                    Spacer(minLength: 0)
                     if !pages.isEmpty {
                         Button {
                             showCaptions.toggle()

@@ -90,15 +90,17 @@ internal fun below(
 // A row contains luminance samples at fixed x positions. The top and bottom
 // system bars are excluded by the caller. Null means an unrelated frame.
 internal class ScrollGrid(val cells: IntArray, val columns: Int, val stride: Int) {
+    // A protected window and a genuinely dark panel can look identical.
+    // Only skip OCR on a near-solid black frame, not ordinary dark artwork.
+    val blackFrame = cells.isNotEmpty() && cells.count { it < 0 } * 1000 >= cells.size * 999
+
     fun displacement(next: ScrollGrid): Int? {
         if (next.cells.size != cells.size || next.columns != columns || next.stride != stride) return null
         val rows = cells.size / columns
         if (rows < 18) return null
         // A blank protected page must clear previous text, even when every sample is masked.
-        val blank = next.cells.count { it < 0 } * 100 > cells.size * 94
-        val wasBlank = cells.count { it < 0 } * 100 > cells.size * 94
-        if (blank != wasBlank) return null
-        if (blank) return 0
+        if (next.blackFrame != blackFrame) return null
+        if (blackFrame) return 0
         val limit = rows / 3
         var changes = 0
         for (i in cells.indices) {

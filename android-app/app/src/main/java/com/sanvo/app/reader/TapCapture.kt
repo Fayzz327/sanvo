@@ -98,7 +98,7 @@ internal class TapCapture(
         return ScrollGrid(data, columns, stride)
     }
 
-    fun follow(moved: (Int?) -> Unit, settled: (Bitmap) -> Unit) {
+    fun follow(moved: (Int?) -> Unit, blank: () -> Unit, settled: (Bitmap) -> Unit) {
         pause()
         val output = checkNotNull(display)
         output.resize(width, height, density)
@@ -107,6 +107,9 @@ internal class TapCapture(
         var previous: ScrollGrid? = null
         var last = 0L
         var dirty = false
+        val warn = Runnable {
+            if (stream === reader && previous?.blackFrame == true) blank()
+        }
         val deliver = Runnable {
             val image = held ?: return@Runnable
             held = null
@@ -123,6 +126,19 @@ internal class TapCapture(
                 last = SystemClock.uptimeMillis()
                 val grid = image.sample()
                 val dy = previous?.displacement(grid)
+                if (grid.blackFrame) {
+                    if (previous?.blackFrame != true) {
+                        previous = grid
+                        moved(null)
+                        main.removeCallbacks(deliver)
+                        main.postDelayed(warn, 1200)
+                    }
+                    dirty = false
+                    held = null
+                    image.close()
+                    return@Runnable
+                }
+                main.removeCallbacks(warn)
                 if (dy != 0) {
                     previous = grid
                     moved(dy)
@@ -137,6 +153,7 @@ internal class TapCapture(
             } catch (_: Exception) { onStop() }
         }
         cancelStream = {
+            main.removeCallbacks(warn)
             main.removeCallbacks(checkFrame)
             main.removeCallbacks(deliver)
         }

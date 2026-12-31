@@ -26,7 +26,9 @@ Di tab **Belajar**, pilih **Terjemahkan komik**. Pilih bahasa Inggris, Korea, Je
 | Android | Aktifkan **Otomatis saat digulir**, siapkan bahasa, izinkan tampilan di atas aplikasi lain lalu mulai sesi. Pilih aplikasi komik di dialog berbagi layar jika tersedia. Ketuk Savi untuk menjeda, tahan untuk berhenti. |
 | iPhone atau iPad dengan iOS/iPadOS 18+ | Pilih hingga empat gambar komik yang boleh dibaca. Savi membaca gambar di dalam Sanvo dan menyisipkan ruang untuk arti di bawah dialog. Ketuk ikon suara untuk mendengarkan bahasa Inggris. Fitur kosakata tetap mendukung iOS 17. |
 
-**Batasan Android** — Savi mengukur perubahan layar saat digulir. Saat gerakan terlalu cepat, teks tidak terbaca, atau ruang di bawah dialog terlalu sempit, terjemahan bisa menghilang. Gambar yang dilindungi aplikasi mungkin tidak dapat dibaca. Jangan bagikan layar berisi informasi pribadi.
+**Batasan Android** — Savi mengukur perubahan layar saat digulir. Saat gerakan terlalu cepat, teks tidak terbaca, atau ruang di bawah dialog terlalu sempit, terjemahan bisa menghilang. Jangan bagikan layar berisi informasi pribadi.
+
+Pada pengujian WEBTOON 26.122.1, halaman baca *Bluechair* episode 1 mengaktifkan [FLAG_SECURE](https://developer.android.com/security/fraud-prevention/activities). Android memberikan gambar hitam, sehingga terjemahan otomatis tidak muncul meski izin berbagi sudah diberikan. Savi memperingatkan bila gambar tetap hitam. Gunakan materi yang mengizinkan berbagi layar.
 
 **Privasi** — Pengenalan teks dan terjemahan menggunakan ML Kit di Android dan Vision serta Translation di iOS. Unduhan model pertama memerlukan internet. Sanvo tidak menyimpan rekaman layar. Di iPhone, pembaca ini bekerja di dalam Sanvo dan tidak menggambar di atas aplikasi WEBTOON.
 
@@ -35,6 +37,7 @@ Di tab **Belajar**, pilih **Terjemahkan komik**. Pilih bahasa Inggris, Korea, Je
 Di [pull request](https://github.com/Fayzz327/sanvo/pull/1), buka **Checks** lalu lihat artefak dari run Android atau iOS. APK pratinjau memakai ID aplikasi terpisah. IPA belum ditandatangani dan perlu penandatanganan untuk dipasang di perangkat. Artefak tersedia selama tujuh hari. Tautan rilis di bawah mengikuti versi yang sudah diterbitkan.
 
 - **Android PR** menjalankan pengujian unit dan membuka halaman contoh di emulator.
+- [Moon Walk](android-app/ci/comic/) adalah aplikasi uji terpisah untuk memeriksa OCR dan terjemahan langsung. Enam balon dialog digambar dengan Canvas. Aplikasi ini hanya memuat teks Inggris tanpa kunci jawaban dan tanpa izin jaringan.
 - **iOS PR** memeriksa susunan gambar, membangun aplikasi dan widget, lalu membuka contoh di simulator.
 - Dialog contoh memakai arti yang sudah disiapkan. Untuk menguji otomatisasi Android, pilih halaman baru di aplikasi pembaca, tunggu tanpa mengetuk Savi, lalu gulir perlahan dan cepat. Periksa posisi setiap arti terhadap teks aslinya sebelum, selama, dan sesudah gerakan. Di iOS, uji terjemahan pada perangkat fisik dengan gambar sendiri.
 
