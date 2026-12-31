@@ -16,6 +16,10 @@ public class MoonWalk extends Activity {
 
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        // Optional control case for the blank-frame notice. No protected media.
+        if (getIntent().getBooleanExtra("protected", false)) {
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        }
         ScrollView scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(new View(this) {

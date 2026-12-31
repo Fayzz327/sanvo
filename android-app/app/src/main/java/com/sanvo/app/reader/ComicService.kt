@@ -166,7 +166,7 @@ class ComicService : Service() {
             }, blank = {
                 if (!warnedAboutBlankFrame) {
                     warnedAboutBlankFrame = true
-                    Toast.makeText(this, "Layar terbaca hitam. Halaman mungkin dilindungi. Coba gambar lain yang bisa dibagikan.", Toast.LENGTH_LONG).show()
+                    layer.showBlankHint()
                 }
             }, settled = { bitmap ->
                 reading?.cancel()
