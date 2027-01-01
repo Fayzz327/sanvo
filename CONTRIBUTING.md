@@ -56,7 +56,13 @@ Buka folder `android-app/` di **Android Studio**, atau build dari terminal:
 cd android-app
 gradle assembleRelease
 ```
-*(Atau push ke fork GitHub Anda untuk menjalankan workflow `.github/workflows/build-apk.yml`.)*
+Untuk menguji perubahan tanpa mengganggu Sanvo yang sudah terpasang, jalankan `gradle testReleaseUnitTest assembleRelease -PsanvoPreview` dari folder `android-app`. APK ini muncul sebagai **Sanvo Live** dan memakai kunci debug lokal. Kamu tidak memerlukan kunci rilis untuk berkontribusi.
+
+### Rilis dari kode sumber
+
+GitHub Actions membaca nomor versi dari [VERSION](VERSION). Saat membuat rilis, perbarui juga versi bawaan Xcode di [ios-app/project.yml](ios-app/project.yml) dan [catatan rilis](.github/release-notes.md). Setelah perubahan versi masuk ke `main`, [alur rilis](.github/workflows/release.yml) membuat APK dan IPA dari commit yang sama.
+
+Untuk mendistribusikan fork sendiri, gunakan ID aplikasi dan kunci milikmu. Langkah penandatanganan Android memakai dua secret di GitHub Actions, yaitu `SANVO_RELEASE_KEYSTORE` (PKCS12 dalam Base64 dengan alias `sanvo`) dan `SANVO_RELEASE_PASSWORD`. Sesuaikan sidik jari sertifikat di [build-apk.yml](.github/workflows/build-apk.yml) dan alamat unduhan di katalog iOS. Simpan kunci dan sandinya di luar repositori.
 
 ### 3. Scriptable (`Sanvo.js`)
 Pastikan `Sanvo.js` tetap **100% ASCII murni** (gunakan `\uXXXX` untuk simbol/emoji) agar tidak rusak saat di-copy-paste di iPhone.

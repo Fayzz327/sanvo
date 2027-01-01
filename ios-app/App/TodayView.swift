@@ -40,6 +40,7 @@ struct TodayView: View {
     @EnvironmentObject private var store: VocabStore
     @State private var showingAddWord = false
     @State private var showingLangPicker = false
+    @State private var showingReader = false
     @State private var searchText = ""
 
     private var snap: WordSnapshot { store.currentSnapshot }
@@ -60,6 +61,21 @@ struct TodayView: View {
         NavigationStack {
             List {
                 if searchText.isEmpty {
+                    Section {
+                        Button { showingReader = true } label: {
+                            HStack(spacing: 12) {
+                                Image("Savi").resizable().scaledToFit().frame(width: 48, height: 48)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Terjemahkan komik").font(.headline).foregroundStyle(.primary)
+                                    Text("Belajar bahasa Inggris bersama Savi").font(.subheadline)
+                                }
+                                Spacer()
+                                Image(systemName: "arrow.right")
+                            }
+                            .padding(.vertical, 6)
+                        }
+                        .listRowBackground(Color(hex: "12342E"))
+                    }
                     Section {
                         heroCard
                             .listRowInsets(EdgeInsets())
@@ -151,6 +167,22 @@ struct TodayView: View {
             .listStyle(.insetGrouped)
             .searchable(text: $searchText, prompt: "Cari dari \(store.allVocab.count) kosakata...")
             .navigationTitle("Sanvo")
+            .fullScreenCover(isPresented: $showingReader) {
+                if #available(iOS 18, *) {
+                    ComicReaderView()
+                } else {
+                    NavigationStack {
+                        ContentUnavailableView("Perlu iOS 18", systemImage: "character.book.closed",
+                            description: Text("Perbarui iOS untuk menerjemahkan gambar komik dengan Savi."))
+                            .toolbar { Button("Tutup") { showingReader = false } }
+                    }
+                }
+            }
+            #if DEBUG
+            .onAppear {
+                if ProcessInfo.processInfo.arguments.contains("-SaviDemo") { showingReader = true }
+            }
+            #endif
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {

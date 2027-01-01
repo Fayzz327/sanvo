@@ -1,51 +1,58 @@
 name: Build Sanvo APK
 
 on:
-  workflow_dispatch:
-  push:
-    branches: [ main, master ]
-    paths:
-      - 'android-app/**'
-      - '.github/workflows/build-apk.yml'
+  workflow_call:
+    secrets:
+      SANVO_RELEASE_KEYSTORE:
+        required: true
+      SANVO_RELEASE_PASSWORD:
+        required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-
-      - name: Build Android APK
+          cache-read-only: true
+      - name: Test and build the distribution APK
         working-directory: android-app
-        run: gradle assembleRelease --stacktrace
-
-      - name: Copy APK
-        run: cp android-app/app/build/outputs/apk/release/app-release.apk Sanvo.apk
-
-      - name: Upload Sanvo.apk artifact
-        uses: actions/upload-artifact@v4
+        run: gradle testReleaseUnitTest assembleRelease -PsanvoDistribution --no-daemon
+      - name: Sign the APK
+        shell: bash
+        env:
+          SANVO_RELEASE_KEYSTORE: ${{ secrets.SANVO_RELEASE_KEYSTORE }}
+          SANVO_RELEASE_PASSWORD: ${{ secrets.SANVO_RELEASE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$SANVO_RELEASE_KEYSTORE" | base64 --decode > "$key"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)
+          "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias sanvo \
+            --ks-pass env:SANVO_RELEASE_PASSWORD --key-pass env:SANVO_RELEASE_PASSWORD \
+            --out Sanvo.apk android-app/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$tools/apksigner" verify --verbose --print-certs Sanvo.apk | tee "$RUNNER_TEMP/certs"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 2901ac2f0093fe9565e5ce5ea43b933892a8c35f61c4ea3954e8da077da51a4d' "$RUNNER_TEMP/certs"
+          "$tools/aapt" dump badging Sanvo.apk > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.sanvo.app.savi'" "$RUNNER_TEMP/badging" | grep -F "versionName='$(cat VERSION)'"
+      - uses: actions/upload-artifact@v4
         with:
           name: Sanvo-Android-APK
           path: Sanvo.apk
-          retention-days: 30
-
-      - name: Publish to GitHub Release (latest)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Sanvo Latest (iOS & Android)" --notes "Build otomatis terbaru Sanvo (.ipa & .apk) dengan visual per kata, 10 bahasa, dan SideStore source." || true
-          gh release upload latest Sanvo.apk --clobber
+          if-no-files-found: error
+          retention-days: 7

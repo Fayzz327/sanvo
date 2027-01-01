@@ -5,22 +5,40 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+val preview = providers.gradleProperty("sanvoPreview").isPresent
+val distribution = providers.gradleProperty("sanvoDistribution").isPresent
+require(!(distribution && preview)) { "Choose either sanvoPreview or sanvoDistribution" }
+val sanvoVersion = rootProject.file("../VERSION").readText().trim()
+val parts = sanvoVersion.split(".").map { it.toInt() }
+require(parts.size == 3 && parts.all { it in 0..99 }) { "Expected VERSION in x.y.z form (0-99)" }
+
 android {
     namespace = "com.sanvo.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.sanvo.app"
+        // The old com.sanvo.app APK used a temporary CI debug certificate.
+        applicationId = when {
+            preview -> "com.sanvo.app.preview.live"
+            distribution -> "com.sanvo.app.savi"
+            else -> "com.sanvo.app"
+        }
+        manifestPlaceholders["sanvoName"] = when {
+            preview -> "Sanvo Live"
+            distribution -> "Sanvo Savi"
+            else -> "Sanvo"
+        }
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = parts[0] * 10000 + parts[1] * 100 + parts[2]
+        versionName = sanvoVersion
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            // The distribution APK is signed outside Gradle on the release runner.
+            if (!distribution) signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -56,4 +74,11 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:text-recognition-korean:16.0.1")
+    implementation("com.google.mlkit:text-recognition-japanese:16.0.1")
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
+    testImplementation("junit:junit:4.13.2")
 }

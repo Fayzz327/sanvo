@@ -1,40 +1,40 @@
-# Sanvo — Native iOS App (10 Bahasa + Visual Widget)
+# Sanvo di iPhone dan iPad
 
-App iOS native belajar kosakata multi-bahasa langsung dari Lock Screen & Home Screen:
-- **Visual ilustrasi per kata** pada semua 320 konsep (kartu warna di Home Screen widget, SF Symbol di Lock Screen, Flashcard, Kuis, dan daftar kata).
-- **10 Bahasa bebas pilih arah (`Dari → Ke`) + tombol Tukar (`⇄`)**: Inggris, Indonesia, Jepang (kanji/kana + romaji), Mandarin (Hanzi + Pinyin), Rusia (Sirilik + transliterasi), Arab (harakat + transliterasi), Jerman, Prancis, Italia, dan Jawa (ngoko).
-- **Tombol silent langsung di widget**: Tap **✓ Hafal** dan **→ Next** di widget Home Screen maupun Lock Screen jalan di background tanpa membuka app (iOS 17 `AppIntents`).
-- **Rotasi kata tepat tiap 1 menit**: WidgetKit Timeline 60 entri otomatis.
-- **SRS per bahasa (Box 0–5)**, **🔥 Daily Streak**, **Kuis 5 soal**, **Flashcard**, **Audio Pengucapan (TTS)**, dan **4 Tema Widget** (`Terminal`, `Sticky Note`, `Gradient`, `Flashcard`).
+[Unduh Sanvo.ipa](https://github.com/Fayzz327/sanvo/releases/latest/download/Sanvo.ipa) untuk aplikasi dan widget. Berkas ini belum ditandatangani, jadi mengetuknya di aplikasi File saja belum cukup untuk memasang Sanvo.
 
----
+Di iOS 17 atau lebih baru, kamu bisa belajar kosakata 10 bahasa, mendengarkan pelafalan, dan mengulang kata lewat widget. Untuk membaca komik, gunakan iOS 18 atau lebih baru. Buka **Belajar → Terjemahkan komik → Pilih gambar komik**, lalu pilih hingga empat gambar. Savi menampilkan arti di bawah dialog di dalam Sanvo.
 
-## Cara Install Mudah ke iPhone
+## Pasang lewat SideStore
 
-### Opsi 1 — SideStore (1-Tap Source + Auto-Refresh Wi-Fi tanpa PC lagi)
-1. Install **SideStore** sekali di iPhone (`https://sidestore.io`).
-2. Buka SideStore → tab **Sources** → **+** → masukkan:
+1. Ikuti [panduan pemasangan SideStore](https://sidestore.io/) jika aplikasinya belum ada di iPhone.
+2. Buka **Sources**, ketuk **+**, lalu tempel alamat ini.
+
+   ```text
+   https://github.com/Fayzz327/sanvo/releases/latest/download/altstore-source.json
    ```
-   https://github.com/Fayzz327/sanvo/releases/download/latest/altstore-source.json
-   ```
-3. Tap **Sanvo → GET** → pilih **Keep App Extensions** agar widget terpasang.
-4. Buat otomatisasi harian di app **Shortcuts** (*Time of Day 22:00 → Refresh All Apps (SideStore)*) supaya masa aktif 7 hari terus ter-refresh otomatis lewat Wi-Fi tanpa perlu laptop lagi.
 
-### Opsi 2 — Sideloadly (Windows / Mac)
-1. Download langsung **[Sanvo.ipa](https://github.com/Fayzz327/sanvo/releases/download/latest/Sanvo.ipa)**.
-2. Buka **Sideloadly** (`https://sideloadly.io`) → seret `Sanvo.ipa` → isi Apple ID → klik **Start**.
-3. Di iPhone: **Settings → General → VPN & Device Management → Trust** + aktifkan **Developer Mode**.
+3. Pilih **Sanvo → GET**. Kalau muncul pilihan **Keep App Extensions**, pilih itu agar widget ikut terpasang.
+4. Periksa sisa masa aktifnya di SideStore. Dengan akun Apple gratis, biasanya kamu perlu memperbarui tanda tangan setiap tujuh hari. Jalankan **Refresh All Apps** sebelum waktunya habis.
 
-### Opsi 3 — Punya Mac + Xcode (atau Apple Developer Account \$99/thn untuk 1 tahun penuh)
-1. Install XcodeGen: `brew install xcodegen`
-2. Jalankan:
-   ```bash
-   cd ios-app
-   xcodegen generate
-   open Sanvo.xcodeproj
-   ```
-3. Pilih **Team** di tab **Signing & Capabilities** untuk target `Sanvo` dan `SanvoWidget` → tekan **▶ Run (Cmd+R)**.
-   *(Dengan akun Apple Developer berbayar, sertifikat berlaku 1 tahun penuh / bisa masuk TestFlight internal tanpa refresh mingguan.)*
+## Pasang lewat Sideloadly di Windows atau Mac
 
-### Opsi 4 — Scriptable (100% Gratis Selamanya Tanpa Expiry & Tanpa PC)
-Jika mau **0-day expiry selamanya tanpa laptop**, install **Scriptable** dari App Store, paste `SanvoInstaller.js` dari root repo ini, lalu tekan **▶ Run**.
+1. Hubungkan iPhone ke komputer dan buka [Sideloadly](https://sideloadly.io/).
+2. Pilih perangkatmu, lalu seret [Sanvo.ipa](https://github.com/Fayzz327/sanvo/releases/latest/download/Sanvo.ipa) ke jendela Sideloadly. Ikuti petunjuk penandatanganan dan klik **Start**.
+3. Jika iOS memintanya, periksa profil penandatanganan di **Pengaturan → Umum → VPN & Manajemen Perangkat** dan aktifkan **Mode Pengembang** di **Privasi & Keamanan**.
+
+## Jalankan dari kode sumber di Mac
+
+Pasang Xcode dan XcodeGen. Dari folder utama repositori, jalankan perintah berikut.
+
+```bash
+brew install xcodegen
+cd ios-app
+xcodegen generate
+open Sanvo.xcodeproj
+```
+
+Di **Signing & Capabilities**, pilih **Team** untuk target `Sanvo` dan `SanvoWidget`. Pastikan keduanya memakai App Group yang sama untuk berbagi data kosakata. Pilih perangkat lalu tekan **⌘R**.
+
+## Widget lewat Scriptable
+
+Kalau kamu hanya ingin melihat kosakata di layar utama, pasang **Scriptable** dari App Store. Buat skrip baru, salin isi [SanvoInstaller.js](../SanvoInstaller.js), lalu ketuk **Run**. Pemasang akan mengunduh [Sanvo.js](../Sanvo.js). Tambahkan widget Scriptable dan pilih skrip **Sanvo**. Pembaca komik Savi tersedia di aplikasi Sanvo.
