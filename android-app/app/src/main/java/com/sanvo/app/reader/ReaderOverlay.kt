@@ -44,6 +44,7 @@ internal class ReaderOverlay(
     private var float: ObjectAnimator? = null
     private var panelAtTop = false
     private var mascotVisible = false
+    private var blankHint: TextView? = null
     private var auto = false
     private var paused = false
 
@@ -87,6 +88,7 @@ internal class ReaderOverlay(
     }
 
     fun hide() {
+        hideBlankHint()
         float?.cancel()
         float = null
         current?.let { runCatching { wm.removeViewImmediate(it) } }
@@ -96,9 +98,11 @@ internal class ReaderOverlay(
 
     @SuppressLint("ClickableViewAccessibility", "RtlHardcoded")
     fun showMascot() {
-        val icon = ImageView(context).apply {
-            setImageResource(R.drawable.ic_savi)
-            setPadding(dp(3), dp(4), dp(3), dp(4))
+        val icon = FrameLayout(context).apply {
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_savi)
+                setPadding(dp(3), dp(4), dp(3), dp(4))
+            }, MATCH_PARENT, MATCH_PARENT)
             contentDescription = "Savi. Terjemahkan dengan Google. Tekan lama untuk menghentikan sesi."
             setOnClickListener { translate() }
             setOnLongClickListener { stop(); true }
@@ -159,6 +163,31 @@ internal class ReaderOverlay(
                 }
             }
         }
+    }
+
+    // Stay inside the draggable mascot. On a blank capture we have no safe
+    // way to locate the original text, and Android may suppress Toasts.
+    fun showBlankHint() {
+        val icon = current as? FrameLayout ?: return
+        if (!mascotVisible || blankHint != null) return
+        val hint = label("Layar\nhitam", 13f, mint, true).apply {
+            background = shape(Color.rgb(8, 31, 35), 22).apply {
+                setStroke(dp(1), Color.rgb(120, 236, 195))
+            }
+            gravity = Gravity.CENTER
+            setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            contentDescription = "Savi menerima layar hitam. Halaman ini mungkin dilindungi."
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        blankHint = hint
+        icon.addView(hint, MATCH_PARENT, MATCH_PARENT)
+        icon.postDelayed({ if (blankHint === hint) hideBlankHint() }, 4500)
+    }
+
+    fun hideBlankHint() {
+        val hint = blankHint ?: return
+        (hint.parent as? FrameLayout)?.removeView(hint)
+        blankHint = null
     }
 
     private fun label(value: String, sp: Float, tint: Int, bold: Boolean = false) = TextView(context).apply {

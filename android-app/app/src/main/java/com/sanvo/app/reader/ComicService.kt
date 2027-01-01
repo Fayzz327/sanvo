@@ -156,17 +156,19 @@ class ComicService : Service() {
         val model = translator ?: return
         reading?.cancel()
         layer.clear()
+        overlay?.hideBlankHint()
         session.pause()
         cache.clear()
         if (!visible || paused || homeVisible.value) return
         try {
             session.follow(moved = { dy ->
                 reading?.cancel()
+                overlay?.hideBlankHint()
                 layer.shift(dy)
             }, blank = {
                 if (!warnedAboutBlankFrame) {
                     warnedAboutBlankFrame = true
-                    layer.showBlankHint()
+                    overlay?.showBlankHint()
                 }
             }, settled = { bitmap ->
                 reading?.cancel()

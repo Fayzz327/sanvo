@@ -34,7 +34,6 @@ internal class LiveCaptions(service: Context, private val demo: FrameLayout? = n
     private fun dp(n: Int) = (n * density).roundToInt()
     private data class Label(val view: View, val box: Region, val bounds: Region)
     private val labels = mutableListOf<Label>()
-    private var blankHint: TextView? = null
     private var scale = 1f
     private var offset = 0f
     private var viewport = Region(0, 0, 0, 0)
@@ -146,46 +145,7 @@ internal class LiveCaptions(service: Context, private val demo: FrameLayout? = n
         }
     }
 
-    // Android suppresses background Toasts when notifications are disabled.
-    // Show this only on a sustained blank frame. Drop it on the first change.
-    fun showBlankHint() {
-        if (demo != null || blankHint != null) return
-        val hint = TextView(context).apply {
-            text = "Savi menerima layar hitam. Halaman ini mungkin dilindungi."
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            gravity = Gravity.CENTER
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(8, 31, 35))
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.rgb(120, 236, 195))
-            }
-        }
-        val layout = LayoutParams(min(dp(310), screen().width - dp(20)), WRAP_CONTENT,
-            LayoutParams.TYPE_APPLICATION_OVERLAY, LayoutParams.FLAG_NOT_FOCUSABLE or
-                LayoutParams.FLAG_NOT_TOUCHABLE or LayoutParams.FLAG_SECURE, PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(32)
-            title = "Savi blank screen"
-            alpha = if (Build.VERSION.SDK_INT >= 31)
-                min(0.79f, context.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch)
-            else 0.94f
-        }
-        runCatching { wm.addView(hint, layout) }.onSuccess {
-            blankHint = hint
-            hint.postDelayed({ if (blankHint === hint) hideHint() }, 4500)
-        }
-    }
-
-    private fun hideHint() {
-        blankHint?.let { remove(it) }
-        blankHint = null
-    }
-
     fun shift(dy: Int?) {
-        hideHint()
         if (dy == null) return clear()
         offset += dy * scale
         val delta = offset.roundToInt()
@@ -207,7 +167,6 @@ internal class LiveCaptions(service: Context, private val demo: FrameLayout? = n
     }
 
     fun clear() {
-        hideHint()
         labels.forEach { remove(it.view) }
         labels.clear()
         offset = 0f
