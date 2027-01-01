@@ -1,74 +1,36 @@
 name: Build Sanvo IPA
 
 on:
-  workflow_dispatch:
-  push:
-    branches: [ main, master ]
-    paths:
-      - 'ios-app/**'
-      - 'assets/**'
-      - 'altstore-source.json'
-      - '.github/workflows/build-ipa.yml'
+  workflow_call:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
+    timeout-minutes: 25
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate Xcode project
-        working-directory: ios-app
-        run: xcodegen generate
-
-      - name: Build unsigned iOS app
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build app and widget
         working-directory: ios-app
         run: |
-          xcodebuild \
-            -project Sanvo.xcodeproj \
-            -scheme Sanvo \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_IDENTITY="" \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES \
-            build
-
-      - name: Package IPA & SideStore Source
-        run: |
-          rm -rf ios-app/Payload Sanvo.ipa dist
-          mkdir -p ios-app/Payload dist
-          cp -R ios-app/build/Build/Products/Release-iphoneos/Sanvo.app ios-app/Payload/
-          ls -la ios-app/Payload/Sanvo.app/PlugIns/
-          (cd ios-app && zip -r -q ../Sanvo.ipa Payload)
-          python3 - <<'PY'
-          import json, os
-          from datetime import datetime, timezone
-          src = json.load(open("altstore-source.json", encoding="utf-8"))
-          src["apps"][0]["versions"][0]["version"] = "1.1.${{ github.run_number }}"
-          src["apps"][0]["versions"][0]["date"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-          src["apps"][0]["versions"][0]["size"] = os.path.getsize("Sanvo.ipa")
-          json.dump(src, open("dist/altstore-source.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-          PY
-
-      - name: Upload Sanvo.ipa artifact
-        uses: actions/upload-artifact@v4
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
+          xcodebuild -quiet -project Sanvo.xcodeproj -scheme Sanvo -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            MARKETING_VERSION="$(cat ../VERSION)" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" build
+          mkdir Payload ../dist
+          cp -R build/Build/Products/Release-iphoneos/Sanvo.app Payload/
+          zip -rq ../dist/Sanvo.ipa Payload
+      - name: Verify the IPA and build its SideStore catalog
+        run: python3 .github/scripts/ios_catalog.py dist/Sanvo.ipa "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@v4
         with:
           name: Sanvo-iOS-IPA
-          path: Sanvo.ipa
-          retention-days: 30
-
-      - name: Publish to GitHub Release (latest)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Sanvo Latest (iOS & Android)" --notes "Build otomatis terbaru Sanvo (.ipa & .apk) dengan visual per kata, 10 bahasa, dan SideStore source." || true
-          gh release upload latest Sanvo.ipa dist/altstore-source.json --clobber
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

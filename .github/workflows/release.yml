@@ -1,0 +1,55 @@
+name: Rilis Sanvo
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/build-apk.yml
+    secrets:
+      SANVO_RELEASE_KEYSTORE: ${{ secrets.SANVO_RELEASE_KEYSTORE }}
+      SANVO_RELEASE_PASSWORD: ${{ secrets.SANVO_RELEASE_PASSWORD }}
+  ios:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/build-ipa.yml
+  publish:
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish both packages from the same commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(cat VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          (cd dist && sha256sum Sanvo.apk Sanvo.ipa altstore-source.json > SHA256SUMS.txt)
+          gh release create "v$version" --target "$GITHUB_SHA" --latest --title "Sanvo $version" \
+            --notes-file .github/release-notes.md \
+            dist/Sanvo.apk dist/Sanvo.ipa dist/altstore-source.json dist/SHA256SUMS.txt
+          # Keep the original feed URL working for existing subscribers.
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest dist/altstore-source.json --clobber
+          fi

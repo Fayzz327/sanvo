@@ -1,30 +1,21 @@
 {
   "name": "Sanvo",
   "identifier": "com.sanvo.source",
-  "subtitle": "10-Language Vocabulary Widget & App",
-  "description": "Sumber resmi Sanvo untuk SideStore & AltStore: belajar kosakata 10 bahasa langsung dari Home Screen & Lock Screen iPhone.",
+  "subtitle": "Belajar bahasa lewat komik",
+  "description": "Baca dialog bersama Savi dan ulangi kosakata lewat widget Sanvo.",
   "iconURL": "https://raw.githubusercontent.com/Fayzz327/sanvo/main/assets/icon.png",
-  "sourceURL": "https://github.com/Fayzz327/sanvo/releases/download/latest/altstore-source.json",
+  "sourceURL": "https://github.com/Fayzz327/sanvo/releases/latest/download/altstore-source.json",
   "apps": [
     {
       "name": "Sanvo",
       "bundleIdentifier": "com.sanvo.app",
       "developerName": "Fayzz327",
-      "subtitle": "Kosakata 10 Bahasa + Visual Widget",
-      "localizedDescription": "Aplikasi & widget kosakata 10 bahasa (Inggris, Indonesia, Jepang, Mandarin, Rusia, Arab, Jerman, Prancis, Italia, Jawa) dengan visual ilustrasi per kata, tombol silent Hafal & Next, SRS, kuis, flashcard, dan audio pengucapan.",
+      "subtitle": "Komik dan kosakata 10 bahasa",
+      "localizedDescription": "Pilih dua bahasa, dengarkan pelafalannya, lalu tandai kata yang sudah kamu hafal. Di iOS 18 atau lebih baru, buka gambar komik di Sanvo untuk membaca dialog asli beserta terjemahannya.",
       "iconURL": "https://raw.githubusercontent.com/Fayzz327/sanvo/main/assets/icon.png",
       "tintColor": "#4ADE80",
       "category": "education",
-      "versions": [
-        {
-          "version": "1.1.0",
-          "date": "2026-12-10T00:00:00Z",
-          "localizedDescription": "Visual ilustrasi per kata (320 konsep), ikon aplikasi, dukungan 10 bahasa, tombol silent widget.",
-          "downloadURL": "https://github.com/Fayzz327/sanvo/releases/download/latest/Sanvo.ipa",
-          "size": 5242880,
-          "minOSVersion": "17.0"
-        }
-      ],
+      "versions": [],
       "appPermissions": {
         "entitlements": [
           "com.apple.security.application-groups"

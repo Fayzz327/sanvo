@@ -4,6 +4,7 @@ on:
   pull_request:
     branches: [main, master]
     paths:
+      - 'VERSION'
       - 'android-app/**'
       - '.github/workflows/check-android.yml'
       - '.github/workflows/build-apk.yml'
