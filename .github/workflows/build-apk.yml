@@ -47,8 +47,11 @@ jobs:
             --ks-pass env:SANVO_RELEASE_PASSWORD --key-pass env:SANVO_RELEASE_PASSWORD \
             --out Sanvo.apk android-app/app/build/outputs/apk/release/app-release-unsigned.apk
           "$tools/apksigner" verify --verbose --print-certs Sanvo.apk | tee "$RUNNER_TEMP/certs"
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 2901ac2f0093fe9565e5ce5ea43b933892a8c35f61c4ea3954e8da077da51a4d' "$RUNNER_TEMP/certs"
-          "$tools/aapt" dump badging Sanvo.apk > "$RUNNER_TEMP/badging"
+          # SDK versions use different signer labels, e.g. "Signer #1" or "V3.0 Signer:".
+          grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/certs"
+          actual=$(awk '/Signer.* certificate SHA-256 digest: / {print $NF}' "$RUNNER_TEMP/certs" | sort -u)
+          test "$actual" = '2901ac2f0093fe9565e5ce5ea43b933892a8c35f61c4ea3954e8da077da51a4d'
+          "$tools/aapt2" dump badging Sanvo.apk > "$RUNNER_TEMP/badging"
           grep -F "package: name='com.sanvo.app.savi'" "$RUNNER_TEMP/badging" | grep -F "versionName='$(cat VERSION)'"
       - uses: actions/upload-artifact@v4
         with:
