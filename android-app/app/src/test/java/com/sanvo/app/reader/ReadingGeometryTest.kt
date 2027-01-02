@@ -5,6 +5,46 @@ import org.junit.Test
 import kotlin.random.Random
 
 class ReadingGeometryTest {
+    @Test fun fractionsRoundTripOnLetterboxedCaptureAndStayInsideDuringDrag() {
+        val frame = sharedFrame(1080, 2400, 540, 960)
+        assertEquals(Region(0, 240, 1080, 2160), frame)
+        val box = Region(108, 432, 972, 1968)
+        assertEquals(Region(54, 96, 486, 864), ReadingArea.from(box, frame).pixels(540, 960))
+        assertEquals(Region(0, 624, 864, 2160), box.adjust(frame, 0, 0, -900, 800, 64))
+        assertEquals(64, box.adjust(frame, -1, 0, 2000, 0, 64).width)
+    }
+
+    @Test fun longNarrowSpeechKeepsShortLineAndJoinsBrokenWords() {
+        val lines = listOf("THE", "OPPOR-", "TUNITY", "MAY NEVER", "COME", "BACK.")
+        val boxes = lines.mapIndexed { i, row ->
+            val x = if (i == 2) 30 else 60
+            val y = i * 34
+            Bubble(row, Region(x, y, x + 80, y + 22))
+        }
+        assertEquals("THE OPPORTUNITY MAY NEVER COME BACK.", bubbles(boxes, "en").single().text)
+        assertEquals("KESEMPATAN", bubbles(listOf(Bubble("KESEM-", Region(214,390,335,423)),
+            Bubble("PATAN", Region(178,431,279,464))), "id").single().text)
+    }
+
+    @Test fun noCrossingPanelDividers() {
+        val boxes = listOf(Bubble("YES", Region(10, 10, 90, 30)), Bubble("NO", Region(10, 50, 90, 70)))
+        assertEquals(2, bubbles(boxes, "en", divider = { _, _ -> true }).size)
+    }
+
+    @Test fun focusRejectsNoiseButPreservesShortSpeech() {
+        val words = listOf("BOOM!", "https;//example.id/scan", "next chapter", "I", "GO!", "Hi!")
+        val boxes = words.mapIndexed { i, word -> Bubble(word, Region(0, 90*i, 95, 90*i+18)) }
+        assertEquals(listOf("I", "GO!", "Hi!"), bubbles(boxes, "en").map { it.text })
+        assertEquals(words, bubbles(boxes, "en", focus = false).map { it.text })
+    }
+
+    @Test fun subtitleKeepsOrderAndSkipsPlayerTimerAndMargins() {
+        val lines = listOf(Bubble("00:31", Region(400, 18, 510, 62)),
+            Bubble("back.", Region(370, 68, 495, 107)),
+            Bubble("LOGO", Region(0, 6, 97, 29)),
+            Bubble("Come", Region(370, 20, 495, 60)))
+        assertEquals("Come back.", subtitleText(lines, 900))
+    }
     private val view = Region(0, 0, 400, 800)
     private val anchor = Region(100, 150, 230, 180)
 

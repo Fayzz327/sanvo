@@ -33,6 +33,9 @@ def find(label):
                 tap_node(wait)
                 continue
         for node in tree.iter("node"):
+            if label in (node.get("text", ""), node.get("content-desc", "")):
+                return node
+        for node in tree.iter("node"):
             if label in node.get("text", "") or label in node.get("content-desc", ""):
                 return node
     print([(n.get("text"), n.get("content-desc")) for n in tree.iter("node")])
@@ -53,7 +56,13 @@ if __name__ == "__main__":
         find("Terjemahkan komik")
         screenshot("home")
         tap("Terjemahkan komik")
-        find("Asisten baca komik")
+        find("Komik dan video")
+        tap("Video")
+        find("Teks di layar")
+        tap("Suara film")
+        find("Model suara Vosk")
+        screenshot("movie")
+        tap("Komik")
         find("Siapkan bahasa Korea")
         tap("Jepang")
         find("Siapkan bahasa Jepang")
@@ -96,6 +105,18 @@ if __name__ == "__main__":
         after = top_of_second_caption()
         assert after < before - 100, (before, after)
         screenshot("scrolled")
+        tap("Atur area")
+        frame = find("Bingkai contoh")
+        left, top, right, bottom = map(int, re.findall(r"\d+", frame.attrib["bounds"]))
+        mid = str((left + right) // 2)
+        # Exclude the first balloon by dragging the top edge down the page.
+        adb("shell", "input", "swipe", mid, str(top + 15), mid,
+            str(top + (bottom - top) // 6), "650")
+        screenshot("crop")
+        tap("Pakai")
+        find("Kita mau ke mana?")
+        assert "Tunggu aku!" not in adb("exec-out", "cat", "/sdcard/sanvo.xml").decode()
+        screenshot("cropped")
         tap("Tutup contoh")
         tap("Mode otomatis")
         find("Tebak arti dulu")

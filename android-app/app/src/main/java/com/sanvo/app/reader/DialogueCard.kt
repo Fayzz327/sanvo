@@ -50,7 +50,7 @@ internal class DialogueCard(
         orientation = VERTICAL
         setPadding(0, dp(10), 0, dp(12))
         addView(label(heading, 13f, mint, true))
-        line.original?.let { addView(label(it, 15f, Color.rgb(186, 205, 205))) }
+        line.original?.takeUnless { it == line.indonesian }?.let { addView(label(it, 15f, Color.rgb(186, 205, 205))) }
         addView(label(line.english, 20f, Color.WHITE, true))
         val meaning = label(line.indonesian, 16f, Color.rgb(215, 230, 226)).apply {
             visibility = if (hideMeaning) View.GONE else View.VISIBLE

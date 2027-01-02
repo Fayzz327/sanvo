@@ -21,14 +21,24 @@ internal fun dialogueBlocks(blocks: List<ComicBlock>, language: String): List<St
     return blocks.sortedWith(compareBy<ComicBlock> { it.top }.thenBy {
         if (language == "ja") -it.left else it.left
     }).mapNotNull { block ->
-        val text = block.text.lineSequence().map(String::trim).filter(String::isNotEmpty)
-            .joinToString(join).trim()
+        val rows = block.text.lineSequence().map(String::trim).filter(String::isNotEmpty)
+        val text = buildString {
+            for (row in rows) {
+                if (isNotEmpty()) {
+                    if (language in listOf("en", "id") && length >= 2 &&
+                        last() in "-\u00ad" && get(length - 2).isLetter() && row.first().isLetter()) {
+                        deleteCharAt(lastIndex)
+                    } else append(join)
+                }
+                append(row)
+            }
+        }
         text.takeIf { value -> value.any { ch ->
             when (language) {
                 "ko" -> ch in '\uAC00'..'\uD7A3' || ch in '\u3130'..'\u318F'
                 "ja" -> ch in '\u3040'..'\u30FF' || ch in '\u3400'..'\u9FFF'
                 "zh" -> ch in '\u3400'..'\u9FFF'
-                "en" -> ch in 'a'..'z' || ch in 'A'..'Z'
+                "en", "id" -> ch in 'a'..'z' || ch in 'A'..'Z'
                 else -> false
             }
         } }

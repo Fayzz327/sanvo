@@ -19,29 +19,84 @@ internal data class Region(val left: Int, val top: Int, val right: Int, val bott
 internal data class Bubble(val text: String, val bounds: Region, val tail: Int = bounds.bottom)
 
 // A large ML Kit block can include speech from two panels. Group only adjacent, aligned lines.
-internal fun bubbles(lines: List<Bubble>, code: String): List<Bubble> {
-    val groups = mutableListOf<Bubble>()
+internal fun bubbles(
+    lines: List<Bubble>, code: String, focus: Boolean = true,
+    divider: (Region, Region) -> Boolean = { _, _ -> false }
+): List<Bubble> {
+    data class Group(var whole: Bubble, var last: Region)
+    val groups = mutableListOf<Group>()
+    val links = if (focus) lines.filter { url.containsMatchIn(it.text) } else emptyList()
     val sorted = lines.sortedWith(compareBy<Bubble> { it.bounds.top }
         .thenBy { if (code == "ja") -it.bounds.left else it.bounds.left })
     for (line in sorted) {
         val b = line.bounds
-        val candidate = groups.indexOfLast {
-            val a = it.bounds
+        if (focus && readerNoise(line.text)) continue
+        if (links.any {
+            val ad = it.bounds
+            ad.top - b.bottom in 0..ad.height * 2 && b.height <= ad.height * 3 / 2 &&
+                b.left < ad.right && b.right > ad.left
+        }) continue
+        val candidate = groups.filter {
+            val a = it.last
             val overlap = min(a.right, b.right) - max(a.left, b.left)
             val gap = b.top - a.bottom
-            gap in -b.height / 5..b.height / 2 &&
-                overlap * 2 >= min(a.width, b.width) &&
-                abs(a.center - b.center) <= max(a.width, b.width) / 3
+            val height = max(a.height, b.height)
+            val width = max(a.width, b.width)
+            val continuation = gap <= height * 4 / 5 && it.whole.text.trimEnd().endsWith('-')
+            val aligned = continuation ||
+                abs(it.whole.bounds.center - b.center) <= max(height / 2, it.whole.bounds.width / 5) ||
+                abs(a.center - b.center) <= max(height, width / 3) ||
+                abs(a.left - b.left) <= height / 2 || abs(a.right - b.right) <= height / 2
+            val tight = abs(a.center - b.center) <= max(height / 2, width / 5)
+            val maxGap = if (tight && height < 2 * min(a.height, b.height))
+                height * 3 / 2 else height * 4 / 5
+            gap in -height / 3..maxGap && height <= min(a.height, b.height) * 2 &&
+                overlap * (if (continuation) 3 else 2) >= min(a.width, b.width) && aligned && !divider(a, b)
+        }.minByOrNull {
+            abs(it.last.center - b.center) + 2 * abs(b.top - it.last.bottom)
         }
-        if (candidate < 0) groups.add(line) else {
-            val above = groups[candidate]
-            groups[candidate] = Bubble(above.text + "\n" + line.text, above.bounds.union(b))
+        if (candidate == null) groups.add(Group(line, b)) else {
+            val above = candidate.whole
+            candidate.whole = Bubble(above.text + "\n" + line.text, above.bounds.union(b))
+            candidate.last = b
         }
     }
-    return groups.mapNotNull { item ->
+    return groups.mapNotNull { (item, _) ->
         val source = ComicBlock(item.text, item.bounds.top, item.bounds.left)
-        dialogueBlocks(listOf(source), code).firstOrNull()?.let { item.copy(text = it) }
+        val text = dialogueBlocks(listOf(source), code).firstOrNull() ?: return@mapNotNull null
+        if (focus && (code == "en" || code == "id") && unlikelySpeech(text)) null else item.copy(text = text)
     }
+}
+
+private val url = Regex("""(?i)(https?\s*[:;/]|www\.|\.(com|net|org|id)/|t\.me/)""")
+private val junk = Regex(
+    """(?i)(https?[:/]|www\.|\.com\b|\.net\b|\.org\b|t\.me/|@\w{3,}|^chapter\s*\d|^episode\s*\d|^page\s*\d|^scanlated by\b|^translated by\b)"""
+)
+
+private fun readerNoise(text: String): Boolean {
+    val value = text.trim()
+    return url.containsMatchIn(value) || junk.containsMatchIn(value) ||
+        value.lowercase() in setOf("subscribe", "comments", "next chapter", "previous chapter",
+            "report abuse", "download app", "add to favorites", "next episode", "share chapter")
+}
+
+private fun unlikelySpeech(text: String): Boolean {
+    val letters = text.filter(Char::isLetter)
+    if (letters.length >= 6 && letters.lowercase().toSet().size <= 2) return true
+    if (letters.length == 1 && letters.lowercase() !in setOf("i", "a")) return true
+    if (letters.length * 3 < text.count { !it.isWhitespace() } && letters.length < 3) return true
+    return letters.uppercase() in setOf("BAM", "BANG", "BOOM", "CRASH", "THUD", "WHOOSH", "WHAM", "KABOOM")
+}
+
+// The user selects the subtitle strip. Keep up to three aligned lines and skip player controls.
+internal fun subtitleText(lines: List<Bubble>, width: Int): String {
+    val candidates = lines.filter {
+        !readerNoise(it.text) && it.text.any(Char::isLetter) &&
+            abs(it.bounds.center - width / 2) <= width * .36f
+    }
+    val largest = candidates.maxOfOrNull { it.bounds.height } ?: return ""
+    return candidates.filter { it.bounds.height >= largest * .55f }.sortedBy { it.bounds.top }
+        .takeLast(3).joinToString(" ") { it.text.trim() }
 }
 
 internal fun findBalloonBottom(r: Region, width: Int, height: Int, luma: (Int, Int) -> Int): Int {

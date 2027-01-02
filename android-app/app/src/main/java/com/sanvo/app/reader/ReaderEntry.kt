@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
+import android.os.Build
+import android.Manifest
+import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,8 +61,8 @@ internal fun ReaderEntry() {
     ) {
         Image(painterResource(R.drawable.ic_savi), null, Modifier.size(48.dp))
         Column(Modifier.weight(1f)) {
-            Text("Terjemahkan komik", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(if (active == null) "Belajar bahasa Inggris bersama Savi" else "Aktif  ·  ${active.route}",
+            Text("Terjemahkan komik & video", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(if (active == null) "Savi  ·  Komik dan subtitle video" else "Aktif  ·  ${active.route}",
                 color = mint, fontSize = 13.sp)
         }
         Icon(Icons.AutoMirrored.Filled.ArrowForward, "Buka penerjemah layar", tint = mint)
@@ -77,13 +80,27 @@ private fun ReaderSheet(dismiss: () -> Unit) {
     var hideMeaning by rememberSaveable { mutableStateOf(prefs.getBoolean("hideMeaning", false)) }
     var example by rememberSaveable { mutableStateOf(false) }
     var automatic by rememberSaveable { mutableStateOf(false) }
+    var mode by rememberSaveable { mutableStateOf(ReaderMode.COMIC) }
+    var focus by rememberSaveable { mutableStateOf(prefs.getBoolean("focus", true)) }
+    var crop by rememberSaveable { mutableStateOf(false) }
+    var top by rememberSaveable { mutableStateOf(false) }
+    val film = mode != ReaderMode.COMIC
     var demo by rememberSaveable { mutableStateOf(false) }
-    val language = ComicLanguage.entries.firstOrNull { it.code == code } ?: ComicLanguage.KOREAN
+    val language = if (film) ComicLanguage.ENGLISH
+        else ComicLanguage.entries.firstOrNull { it.code == code } ?: ComicLanguage.KOREAN
+    val preparation = mode.name + language.code
     val scope = rememberCoroutineScope()
     var preparing by remember { mutableStateOf(false) }
     var prepared by rememberSaveable { mutableStateOf<String?>(null) }
     var canDraw by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var message by remember { mutableStateOf<String?>(null) }
+    var audioAllowed by remember { mutableStateOf(
+        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    ) }
+    val audioRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        audioAllowed = it
+        message = if (it) null else "Izin audio diperlukan untuk suara film. Kamu tetap bisa memilih teks di layar."
+    }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         canDraw = Settings.canDrawOverlays(context)
         message = if (canDraw) null else "Aktifkan izin tampil di atas aplikasi lain untuk ${context.applicationInfo.loadLabel(context.packageManager)}."
@@ -91,9 +108,11 @@ private fun ReaderSheet(dismiss: () -> Unit) {
     val projection = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         if (result.resultCode == Activity.RESULT_OK && data != null && Settings.canDrawOverlays(context)) {
-            prefs.edit().putString("language", language.code).putBoolean("hideMeaning", hideMeaning).apply()
+            prefs.edit().putString("language", code).putBoolean("focus", focus)
+                .putBoolean("hideMeaning", hideMeaning).apply()
             runCatching {
-                ContextCompat.startForegroundService(context, ComicService.startIntent(context, data, language, automatic))
+                ContextCompat.startForegroundService(context,
+                    ComicService.startIntent(context, data, language, automatic, mode, focus, crop, top))
             }.onSuccess { dismiss() }.onFailure { message = "Sesi gagal dimulai. Coba lagi dari Sanvo." }
         } else {
             canDraw = Settings.canDrawOverlays(context)
@@ -113,54 +132,99 @@ private fun ReaderSheet(dismiss: () -> Unit) {
                 Image(painterResource(R.drawable.ic_savi), null, Modifier.size(64.dp))
                 Column {
                     Text("Savi", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text("Asisten baca komik", color = mint)
+                    Text("Komik dan video", color = mint)
                 }
             }
             if (active != null) {
                 Text("Sesi aktif  ·  ${active.route}", fontWeight = FontWeight.Bold)
                 Text(if (ComicService.automatic) {
-                    if (ComicService.paused) "Dijeda. Ketuk Savi untuk melanjutkan. Tahan untuk berhenti."
-                    else "Buka komik dan gulir seperti biasa. Ketuk Savi untuk jeda. Tahan untuk berhenti."
+                    if (ComicService.paused) "Dijeda. Ketuk Lanjut di panel Savi."
+                    else "Ketuk Savi untuk menjeda dan melihat pilihan. Tahan untuk berhenti."
                 } else "Buka komik lalu ketuk Savi untuk menerjemahkan. Geser Savi agar tidak menutupi gambar. Tahan Savi untuk berhenti.", color = muted)
             } else {
-                Text("Bahasa komik", fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ComicLanguage.entries.forEach { option ->
-                        FilterChip(selected = language == option, enabled = !preparing,
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = mint, selectedLabelColor = Color(0xFF0B3227)
-                            ),
-                            onClick = { code = option.code; message = null },
-                            label = { Text(option.label) })
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !film, enabled = !preparing, onClick = {
+                        mode = ReaderMode.COMIC
+                        message = null
+                    }, label = { Text("Komik") })
+                    FilterChip(selected = film, enabled = !preparing, onClick = {
+                        mode = ReaderMode.SUBTITLE
+                        message = null
+                    }, label = { Text("Video") })
                 }
-                Text(language.route, color = mint, fontWeight = FontWeight.Medium)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Otomatis saat digulir", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                    Switch(checked = automatic, onCheckedChange = { automatic = it },
-                        modifier = Modifier.semantics { contentDescription = "Mode otomatis" })
-                }
-                if (!automatic) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Tebak arti dulu", Modifier.weight(1f))
-                        Switch(checked = hideMeaning, onCheckedChange = { hideMeaning = it },
-                            modifier = Modifier.semantics { contentDescription = "Tebak arti dulu" })
+                if (film) {
+                    Text("Sumber bahasa Inggris", fontWeight = FontWeight.Bold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = mode == ReaderMode.SUBTITLE, enabled = !preparing,
+                            onClick = { mode = ReaderMode.SUBTITLE; message = null },
+                            label = { Text("Teks di layar") })
+                        FilterChip(selected = mode == ReaderMode.SPEECH, enabled = !preparing && Build.VERSION.SDK_INT >= 29,
+                            onClick = { mode = ReaderMode.SPEECH; message = null },
+                            label = { Text("Suara film") })
                     }
-                    OutlinedButton(onClick = { example = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Coba latihan tanpa berbagi layar")
+                    if (mode == ReaderMode.SPEECH) {
+                        Text("Savi menampilkan ucapan Inggris dan arti Indonesia. Model suara Vosk perlu unduhan awal sekitar 41 MB.", color = mint)
+                        Text("Android meminta izin mikrofon untuk berbagi audio. Savi hanya membaca media yang diputar, termasuk dari aplikasi lain yang mengizinkan. Matikan pemutar lain dulu. Suara diproses di HP tanpa disimpan.", color = muted)
+                    } else {
+                        Text("Buka video, lalu ketuk Savi. Bingkai hanya subtitle Inggris. Savi menambahkan arti Indonesia di luar bingkai.", color = mint)
                     }
+                    if (Build.VERSION.SDK_INT < 29) Text("Suara film memerlukan Android 10 atau lebih baru.", color = muted)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Utamakan tepi atas", Modifier.weight(1f))
+                        Switch(checked = top, onCheckedChange = { top = it })
+                    }
+                    Text("Ketuk Savi untuk jeda. Tahan untuk berhenti. Sebagian pemutar melindungi gambar atau suara.", color = muted)
                 } else {
-                    Text("Arti muncul di bawah dialog jika ada ruang. Halaman yang memblokir tangkapan layar tidak terbaca. Ketuk Savi untuk jeda atau lanjut. Tahan untuk berhenti.",
-                        color = muted, fontSize = 14.sp, lineHeight = 20.sp)
-                    OutlinedButton(onClick = { demo = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Coba komik bergulir")
+                    Text("Bahasa komik", fontWeight = FontWeight.Bold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ComicLanguage.entries.forEach { option ->
+                            FilterChip(selected = language == option, enabled = !preparing,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = mint, selectedLabelColor = Color(0xFF0B3227)
+                                ),
+                                onClick = { code = option.code; message = null },
+                                label = { Text(option.label) })
+                        }
                     }
+                    Text(language.route, color = mint, fontWeight = FontWeight.Medium)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Otomatis saat digulir", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                        Switch(checked = automatic, onCheckedChange = { automatic = it },
+                            modifier = Modifier.semantics { contentDescription = "Mode otomatis" })
+                    }
+                    if (!automatic) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Tebak arti dulu", Modifier.weight(1f))
+                            Switch(checked = hideMeaning, onCheckedChange = { hideMeaning = it },
+                                modifier = Modifier.semantics { contentDescription = "Tebak arti dulu" })
+                        }
+                        OutlinedButton(onClick = { example = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Coba latihan tanpa berbagi layar")
+                        }
+                    } else {
+                        Text("Arti muncul di bawah dialog jika ada ruang. Halaman yang memblokir tangkapan layar tidak terbaca. Ketuk Savi untuk jeda atau lanjut. Tahan untuk berhenti.",
+                            color = muted, fontSize = 14.sp, lineHeight = 20.sp)
+                        OutlinedButton(onClick = { demo = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Coba komik bergulir")
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Pilih area baca dulu", Modifier.weight(1f))
+                        Switch(checked = crop, onCheckedChange = { crop = it },
+                            modifier = Modifier.semantics { contentDescription = "Pilih area baca dulu" })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Saring menu dan efek suara", Modifier.weight(1f))
+                        Switch(checked = focus, onCheckedChange = { focus = it })
+                    }
+                    Text(if (crop) "Ketuk Savi di halaman komik, geser tepi bingkai, lalu pilih Pakai."
+                        else "Ketuk Savi saat membaca untuk melihat dialog lengkap atau pilih Atur area.", color = muted)
+                    HorizontalDivider(color = Color(0xFF2B4142))
+                    if (!automatic) Text("Ketuk Savi untuk menerjemahkan dengan Google. Tahan Savi untuk berhenti.", color = muted, fontSize = 14.sp, lineHeight = 20.sp)
+                    Text("Google menerjemahkan di HP. Sanvo tidak menyimpan atau mengunggah gambar.", color = muted, fontSize = 14.sp, lineHeight = 20.sp)
+                    Text("Bagikan aplikasi komik saja jika tersedia. Saat berbagi seluruh layar, data pribadi juga bisa terbaca.", color = muted, fontSize = 14.sp, lineHeight = 20.sp)
                 }
-                HorizontalDivider(color = Color(0xFF2B4142))
-                if (!automatic) Text("Ketuk Savi untuk menerjemahkan dengan Google. Tahan Savi untuk berhenti.", color = muted, fontSize = 14.sp, lineHeight = 20.sp)
-                Text("Google menerjemahkan di HP. Sanvo tidak menyimpan atau mengunggah gambar.", color = muted, fontSize = 14.sp, lineHeight = 20.sp)
-                Text("Bagikan aplikasi komik saja jika tersedia. Saat berbagi seluruh layar, data pribadi juga bisa terbaca.", color = muted, fontSize = 14.sp, lineHeight = 20.sp)
-                if (prepared != code) {
+                if (prepared != preparation) {
                     Text("Unduhan pertama sekitar 30 MB per bahasa. Gunakan Wi-Fi untuk menghemat kuota.", color = muted, fontSize = 13.sp, lineHeight = 18.sp)
                 }
             }
@@ -179,12 +243,13 @@ private fun ReaderSheet(dismiss: () -> Unit) {
                     onClick = {
                         message = null
                         when {
-                            prepared != code -> {
+                            prepared != preparation -> {
                                 preparing = true
                                 scope.launch {
                                     try {
                                         ComicTranslator(language).use { it.prepare() }
-                                        prepared = code
+                                        if (mode == ReaderMode.SPEECH) MovieSpeech.prepare(context.applicationContext)
+                                        prepared = preparation
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (_: Exception) {
@@ -192,6 +257,8 @@ private fun ReaderSheet(dismiss: () -> Unit) {
                                     } finally { preparing = false }
                                 }
                             }
+                            mode == ReaderMode.SPEECH && !audioAllowed ->
+                                audioRequest.launch(Manifest.permission.RECORD_AUDIO)
                             !Settings.canDrawOverlays(context) -> {
                                 canDraw = false
                                 runCatching {
@@ -207,8 +274,10 @@ private fun ReaderSheet(dismiss: () -> Unit) {
                     }) {
                     Text(when {
                         preparing -> "Menyiapkan bahasa…"
-                        prepared != code -> "Siapkan bahasa ${language.label}"
+                        prepared != preparation -> "Siapkan bahasa ${language.label}"
+                        mode == ReaderMode.SPEECH && !audioAllowed -> "Izinkan audio media"
                         !canDraw -> "Izinkan Savi tampil di layar"
+                        film -> "Mulai subtitle video"
                         automatic -> "Mulai terjemahan otomatis"
                         else -> "Mulai sesi baca"
                     }, fontWeight = FontWeight.Bold)

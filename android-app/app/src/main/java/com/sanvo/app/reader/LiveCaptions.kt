@@ -39,13 +39,13 @@ internal class LiveCaptions(service: Context, private val demo: FrameLayout? = n
     private var viewport = Region(0, 0, 0, 0)
     private var avoid: Region? = null
 
-    private fun card(line: Dialogue, maxWidth: Int): View {
+    private fun card(line: Dialogue, maxWidth: Int, movie: Boolean = false): View {
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
-                setColor(Color.rgb(5, 19, 24))
-                setStroke(dp(1), Color.rgb(73, 164, 135))
+                setColor(if (movie) Color.argb(178, 0, 0, 0) else Color.rgb(5, 19, 24))
+                if (!movie) setStroke(dp(1), Color.rgb(73, 164, 135))
                 cornerRadius = dp(12).toFloat()
             }
             setPadding(dp(10), dp(5), dp(10), dp(5))
@@ -56,13 +56,14 @@ internal class LiveCaptions(service: Context, private val demo: FrameLayout? = n
                 textSize = if (english) 13f else 15f
                 setTextColor(if (english) Color.rgb(144, 255, 202) else Color.WHITE)
                 setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+                if (movie) setShadowLayer(dp(3).toFloat(), 0f, 2f, Color.BLACK)
                 gravity = Gravity.CENTER
                 includeFontPadding = false
                 setPadding(0, 0, 0, dp(3))
             }, WRAP_CONTENT, WRAP_CONTENT)
         }
         if (line.original != null) addText(line.english, true)
-        addText(line.indonesian, false)
+        if (line.original != line.indonesian) addText(line.indonesian, false)
         if (demo == null) content.addView(ImageView(context).apply {
             setImageResource(R.drawable.google_translate)
             contentDescription = "Powered by Google Translate"
@@ -84,8 +85,30 @@ internal class LiveCaptions(service: Context, private val demo: FrameLayout? = n
         return Region(0, 0, m.widthPixels, m.heightPixels)
     }
 
+    fun movie(line: Dialogue, source: ReadingArea?, w: Int, h: Int, top: Boolean, mascot: Region?) {
+        val screen = screen()
+        val available = Region(dp(8), dp(34), screen.width - dp(8), screen.height - dp(34))
+        if (available.width < dp(140)) return
+        val app = sharedFrame(screen.width, screen.height, w, h)
+        val strip = source?.pixels(app.width, app.height)?.translate(app.left, app.top)
+        val label = card(line, minOf(available.width, dp(530)), movie = true)
+        val x = (screen.width - label.measuredWidth) / 2
+        val bottom = available.bottom - label.measuredHeight
+        val options = if (top) listOf(available.top, bottom) else listOf(bottom, available.top)
+        val box = options.map { Region(x, it, x + label.measuredWidth, it + label.measuredHeight) }
+            .firstOrNull { it.top >= available.top && it.bottom <= available.bottom &&
+                strip?.touches(it) != true && mascot?.touches(it) != true }
+        clear()
+        if (box != null) {
+            val item = Label(label, box, box)
+            show(item, box, true)
+            labels.add(item)
+        }
+    }
+
     // Convert OCR coordinates only once. The captured app may exclude system bars.
-    fun render(width: Int, height: Int, allText: List<Region>, subtitles: List<Subtitle>, mascot: Region?) {
+    fun render(width: Int, height: Int, allText: List<Region>, subtitles: List<Subtitle>, mascot: Region?,
+               area: ReadingArea = ReadingArea.full) {
         clear()
         val screen = screen()
         if (screen.width < dp(150) || screen.height <= 0) return
@@ -96,13 +119,18 @@ internal class LiveCaptions(service: Context, private val demo: FrameLayout? = n
             (y0 + area.top * scale).roundToInt(), (x0 + area.right * scale).roundToInt(),
             (y0 + area.bottom * scale).roundToInt())
         val edge = if (demo == null) dp(38) else dp(5)
-        viewport = Region(dp(6), edge, screen.width - dp(6), screen.height - edge)
+        val crop = map(area.pixels(width, height))
+        viewport = Region(maxOf(dp(6), crop.left), maxOf(edge, crop.top),
+            minOf(screen.width - dp(6), crop.right), minOf(screen.height - edge, crop.bottom))
+        if (viewport.width < dp(110) || viewport.height <= 0) return
         avoid = mascot
         val obstacles = allText.map { map(it).pad(dp(4)) }.toMutableList()
         mascot?.let { obstacles.add(it) }
         for ((bubble, dialogue) in subtitles) {
             val anchor = map(bubble.bounds)
-            val maxWidth = min(viewport.width, maxOf(dp(178), anchor.width + dp(46)).coerceAtMost(dp(300)))
+            val longLine = dialogue.english.length > 50 || dialogue.indonesian.length > 50
+            val maxWidth = min(viewport.width, if (longLine) dp(340) else
+                maxOf(dp(178), anchor.width + dp(46)).coerceAtMost(dp(300)))
             val card = card(dialogue, maxWidth)
             val tail = (y0 + bubble.tail * scale).roundToInt()
             val box = below(anchor, tail, card.measuredWidth, card.measuredHeight,

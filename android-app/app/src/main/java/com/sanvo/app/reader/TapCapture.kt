@@ -24,8 +24,10 @@ internal class TapCapture(
 ) : AutoCloseable {
     private val main = Handler(Looper.getMainLooper())
     private var display: VirtualDisplay? = null
-    private var width = 0
-    private var height = 0
+    var width = 0
+        private set
+    var height = 0
+        private set
     private var stream: ImageReader? = null
     private var held: Image? = null
     private var cancelStream: (() -> Unit)? = null
@@ -42,9 +44,10 @@ internal class TapCapture(
         }
     }
 
-    fun start(w: Int, h: Int) {
+    fun start(w: Int, h: Int, audioOnly: Boolean = false) {
         projection.registerCallback(callback, main)
         resize(w, h)
+        if (audioOnly) return
         display = checkNotNull(projection.createVirtualDisplay(
             "Sanvo", width, height, density, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             null, null, main
@@ -74,31 +77,32 @@ internal class TapCapture(
         }
     }
 
-    private fun Image.sample(): ScrollGrid {
+    private fun Image.sample(area: ReadingArea): ScrollGrid {
         val plane = planes.first()
         val bytes = plane.buffer
         val columns = 42
-        val stride = (height / 600).coerceAtLeast(2)
-        val margin = height / 16
-        val rows = (height - 2 * margin) / stride
+        val box = area.pixels(width, height)
+        val stride = (box.height / 600).coerceAtLeast(2)
+        val margin = if (area == ReadingArea.full) height / 16 else 0
+        val rows = (box.height - 2 * margin) / stride
         val data = IntArray(rows * columns)
         for (row in 0 until rows) {
-            val base = (margin + row * stride) * plane.rowStride
+            val base = (box.top + margin + row * stride) * plane.rowStride
             for (col in 0 until columns) {
-                val x = (col + 1) * width / (columns + 1)
+                val x = box.left + (col + 1) * box.width / (columns + 1)
                 val i = base + x * plane.pixelStride
                 val luminance = ((bytes[i].toInt() and 255) + 2 * (bytes[i + 1].toInt() and 255) +
                     (bytes[i + 2].toInt() and 255)) / 4
                 // Secure overlay rectangles are black in a full-display capture.
-                data[row * columns + col] = if (luminance <= 2 && margin > 8 &&
-                    (bytes[i - 8 * plane.rowStride].toInt() == 0 ||
+                data[row * columns + col] = if (luminance <= 2 && (margin <= 8 ||
+                    bytes[i - 8 * plane.rowStride].toInt() == 0 ||
                     bytes[i + 8 * plane.rowStride].toInt() == 0)) -1 else luminance
             }
         }
         return ScrollGrid(data, columns, stride)
     }
 
-    fun follow(moved: (Int?) -> Unit, blank: () -> Unit, settled: (Bitmap) -> Unit) {
+    fun follow(area: ReadingArea, moved: (Int?) -> Unit, blank: () -> Unit, settled: (Bitmap) -> Unit) {
         pause()
         val output = checkNotNull(display)
         output.resize(width, height, density)
@@ -124,7 +128,7 @@ internal class TapCapture(
             val image = held ?: return@Runnable
             try {
                 last = SystemClock.uptimeMillis()
-                val grid = image.sample()
+                val grid = image.sample(area)
                 val dy = previous?.displacement(grid)
                 if (grid.blackFrame) {
                     if (previous?.blackFrame != true) {
@@ -195,20 +199,43 @@ internal class TapCapture(
         }
     }
 
-    private fun Image.copyPixels(): Bitmap {
+    // Film frames never settle. Read only the chosen strip at most three times a second.
+    fun watchSubtitles(area: ReadingArea, ready: () -> Boolean, read: (Bitmap) -> Unit) {
+        pause()
+        val output = checkNotNull(display)
+        output.resize(width, height, density)
+        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
+        stream = reader
+        var next = 0L
+        reader.setOnImageAvailableListener({ source ->
+            if (source !== stream) return@setOnImageAvailableListener
+            try {
+                source.acquireLatestImage()?.use { image ->
+                    val now = SystemClock.uptimeMillis()
+                    if (now >= next && ready()) {
+                        next = now + 335
+                        read(image.copyPixels(area.pixels(image.width, image.height)))
+                    }
+                }
+            } catch (_: Exception) { onStop() }
+        }, main)
+        output.setSurface(reader.surface)
+    }
+
+    private fun Image.copyPixels(box: Region = Region(0, 0, width, height)): Bitmap {
         val plane = planes.first()
         check(plane.pixelStride == 4)
         val buffer = plane.buffer
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        if (plane.rowStride == width * 4) {
+        val bitmap = Bitmap.createBitmap(box.width, box.height, Bitmap.Config.ARGB_8888)
+        if (box.width == width && box.height == height && plane.rowStride == width * 4) {
             bitmap.copyPixelsFromBuffer(buffer)
         } else {
             // The last row may have no padding. Only copy the visible pixels.
-            val packed = java.nio.ByteBuffer.allocate(width * height * 4)
-            for (row in 0 until height) {
-                val start = row * plane.rowStride
+            val packed = java.nio.ByteBuffer.allocate(box.width * box.height * 4)
+            for (row in box.top until box.bottom) {
+                val start = row * plane.rowStride + box.left * 4
                 buffer.position(start)
-                buffer.limit(start + width * 4)
+                buffer.limit(start + box.width * 4)
                 packed.put(buffer)
                 buffer.limit(buffer.capacity())
             }
