@@ -86,14 +86,41 @@ private fun sample(context: Context, width: Int, height: Int): Bitmap {
 @Composable
 internal fun ScrollDemo(dismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
+    var area by remember { mutableStateOf(ReadingArea.full) }
+    var editing by remember { mutableStateOf(false) }
+    var selector by remember { mutableStateOf<FrameAdjuster?>(null) }
     var status by remember { mutableStateOf("Mencari dialog…") }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(UiColor(0xFF0C191E)).systemBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Contoh komik", color = UiColor.White, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = dismiss) { Text("Tutup contoh") }
+                if (editing) {
+                    TextButton(onClick = { selector?.reset(ReadingArea.full) }) { Text("Penuh") }
+                    TextButton(onClick = {
+                        area = selector?.selection ?: area
+                        selector = null
+                        editing = false
+                        status = "Mencari dialog…"
+                    }) { Text("Pakai") }
+                } else {
+                    TextButton(onClick = { editing = true }) { Text("Atur area") }
+                    TextButton(onClick = dismiss) { Text("Tutup contoh") }
+                }
             }
-            AndroidView(modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds(), factory = { context ->
+            if (editing) {
+                AndroidView(modifier = Modifier.fillMaxWidth().weight(1f), factory = { context ->
+                    FrameLayout(context).apply {
+                        addView(ImageView(context).apply {
+                            setImageBitmap(sample(context, 400, 1250))
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                        }, MATCH_PARENT, MATCH_PARENT)
+                        addView(FrameAdjuster(context, 400, 1250, area).apply {
+                            contentDescription = "Bingkai contoh"
+                            selector = this
+                        }, MATCH_PARENT, MATCH_PARENT)
+                    }
+                })
+            } else AndroidView(modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds(), factory = { context ->
                 val page = FrameLayout(context)
                 ScrollView(context).apply {
                     isVerticalScrollBarEnabled = false
@@ -111,7 +138,7 @@ internal fun ScrollDemo(dismiss: () -> Unit) {
                             scope.launch {
                                 try {
                                     val detected = ComicLanguage.ENGLISH.recognizer().use { ocr ->
-                                        readPage(art.copy(Bitmap.Config.ARGB_8888, false), ocr, "en")
+                                        readPage(art.copy(Bitmap.Config.ARGB_8888, false), ocr, "en", area)
                                     }
                                     val subtitles = detected.bubbles.mapNotNull { bubble ->
                                         val pair = phrases.firstOrNull { (original, _) ->
@@ -119,7 +146,7 @@ internal fun ScrollDemo(dismiss: () -> Unit) {
                                         } ?: return@mapNotNull null
                                         Subtitle(bubble, Dialogue(null, pair.first, pair.second))
                                     }
-                                    LiveCaptions(context, page).render(w, h, detected.lines, subtitles, null)
+                                    LiveCaptions(context, page).render(w, h, detected.lines, subtitles, null, area)
                                     status = if (subtitles.isEmpty()) "Contoh belum terbaca."
                                         else "Gulir untuk membaca · Arti contoh sudah disiapkan"
                                 } catch (e: CancellationException) {
@@ -132,7 +159,7 @@ internal fun ScrollDemo(dismiss: () -> Unit) {
                     }
                 }
             })
-            Text(status, color = UiColor(0xFFAEF4D4), fontSize = 13.sp,
+            Text(if (editing) "Geser tepi bingkai untuk memilih area baca." else status, color = UiColor(0xFFAEF4D4), fontSize = 13.sp,
                 modifier = Modifier.fillMaxWidth().background(UiColor(0xFF0C191E)).padding(14.dp))
         }
     }
