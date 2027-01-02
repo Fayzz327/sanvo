@@ -24,6 +24,7 @@ internal class ReaderOverlay(
     private val language: ComicLanguage,
     private val translate: () -> Unit,
     private val stop: () -> Unit,
+    private val adjust: (() -> Unit)?,
     private val speak: (String) -> Unit
 ) : AutoCloseable {
     private val hideMeaning = service.getSharedPreferences("savi", Context.MODE_PRIVATE)
@@ -47,6 +48,7 @@ internal class ReaderOverlay(
     private var blankHint: TextView? = null
     private var auto = false
     private var paused = false
+    private var editing = false
 
     fun setLiveState(isPaused: Boolean) {
         auto = true
@@ -88,6 +90,7 @@ internal class ReaderOverlay(
     }
 
     fun hide() {
+        editing = false
         hideBlankHint()
         float?.cancel()
         float = null
@@ -216,6 +219,49 @@ internal class ReaderOverlay(
     }
 
     fun busy() = panel("Membaca dialog…", null, false, true)
+    fun pausedResults(lines: List<Dialogue>, limited: Boolean) = panel(
+        if (lines.isEmpty()) "Dijeda. Atur bingkai agar Savi hanya membaca bagian yang kamu pilih."
+        else "Dijeda · ${lines.size} dialog, termasuk yang tidak muat di layar.",
+        lines.takeIf { it.isNotEmpty() }, limited, false)
+
+    fun selectArea(width: Int, height: Int, initial: ReadingArea, apply: (ReadingArea) -> Unit) {
+        val frame = FrameAdjuster(context, width, height, initial)
+        val toolbar = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = shape(Color.rgb(10, 34, 35), 18)
+            addView(label("Geser tepi bingkai atau pindahkan bagian tengah.", 13f, Color.WHITE).apply {
+                gravity = Gravity.CENTER
+            })
+            addView(LinearLayout(context).apply {
+                fun slot() = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+                addView(action("Batal") { apply(initial) }, slot())
+                addView(action("Penuh") { frame.reset(ReadingArea.full) }, slot())
+                addView(action("Pakai", true) { apply(frame.selection) }, slot())
+            })
+        }
+        val root = FrameLayout(context).apply {
+            addView(frame, MATCH_PARENT, MATCH_PARENT)
+            val gravity = if (initial.top + initial.bottom > 1f) Gravity.TOP else Gravity.BOTTOM
+            addView(toolbar, FrameLayout.LayoutParams(minOf(metrics.widthPixels - dp(24), dp(390)),
+                WRAP_CONTENT, gravity or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = dp(36)
+                bottomMargin = dp(36)
+            })
+            toolbar.setOnClickListener {
+                val lp = toolbar.layoutParams as FrameLayout.LayoutParams
+                lp.gravity = Gravity.CENTER_HORIZONTAL or
+                    (if (lp.gravity and Gravity.VERTICAL_GRAVITY_MASK == Gravity.TOP) Gravity.BOTTOM else Gravity.TOP)
+                toolbar.layoutParams = lp
+            }
+        }
+        val layout = params(MATCH_PARENT, MATCH_PARENT, Gravity.TOP or Gravity.START).apply {
+            flags = flags or LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            if (Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(0)
+            if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        editing = attach(root, layout)
+    }
     fun message(text: String) = panel(text, null, false, false)
     fun showResults(lines: List<Dialogue>, limited: Boolean) = panel(null, lines, limited, false)
 
@@ -236,7 +282,9 @@ internal class ReaderOverlay(
             addView(label(language.route, 15f, mint, true).apply {
                 setPadding(dp(10), 0, 0, 0)
             }, weight())
-            if (!busy) addView(action("Tutup") { showMascot() })
+            if (!busy) addView(action(if (auto) "Lanjut" else "Tutup") {
+                if (auto) translate() else showMascot()
+            })
         }
         box.addView(header)
         if (info != null) {
@@ -269,10 +317,11 @@ internal class ReaderOverlay(
                     panelAtTop = !panelAtTop
                     placePanel(box)
                 }, weight())
-                addView(action("Baca lagi", true) { translate() }, weight())
+                if (adjust != null) addView(action("Atur area", true, adjust), weight())
             }
         }
         box.addView(footer)
+        if (!auto && !busy) box.addView(action("Baca lagi", true) { translate() }, MATCH_PARENT, WRAP_CONTENT)
         placePanel(box)
     }
 
@@ -289,7 +338,7 @@ internal class ReaderOverlay(
     }
 
     fun onRotate() {
-        if (mascotVisible) showMascot() else current?.let { placePanel(it) }
+        if (editing) adjust?.invoke() else if (mascotVisible) showMascot() else current?.let { placePanel(it) }
     }
 
     override fun close() = hide()

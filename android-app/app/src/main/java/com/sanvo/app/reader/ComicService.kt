@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.content.pm.ServiceInfo
 import android.hardware.display.DisplayManager
 import android.media.projection.MediaProjectionManager
+import android.media.projection.MediaProjection
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -19,12 +20,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.sanvo.app.data.AppLanguage
 import com.sanvo.app.data.SpeechHelper
-import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognizer
 import com.sanvo.app.R
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.tasks.await
 
 class ComicService : Service() {
     companion object {
@@ -39,9 +38,12 @@ class ComicService : Service() {
         internal var paused by mutableStateOf(false)
             private set
 
-        internal fun startIntent(context: Context, grant: Intent, language: ComicLanguage, auto: Boolean) =
+        internal fun startIntent(context: Context, grant: Intent, language: ComicLanguage, auto: Boolean,
+                                 mode: ReaderMode, focus: Boolean, crop: Boolean, top: Boolean) =
             Intent(context, ComicService::class.java)
                 .putExtra("grant", grant).putExtra("language", language.code).putExtra("auto", auto)
+                .putExtra("mode", mode.name).putExtra("focus", focus)
+                .putExtra("crop", crop).putExtra("top", top)
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -52,6 +54,17 @@ class ComicService : Service() {
     private val speaker = lazy { SpeechHelper(this) }
     private var reading: Job? = null
     private var captions: LiveCaptions? = null
+    private var mode = ReaderMode.COMIC
+    private var area = ReadingArea.full
+    private var focus = true
+    private var top = false
+    private var editing = false
+    private var chooseFirst = false
+    private var latest = emptyList<Dialogue>()
+    private var limited = false
+    private var movieJob: Job? = null
+    private var expire: Job? = null
+    private var projection: MediaProjection? = null
     private var visible = true
     private var warnedAboutBlankFrame = false
     private val cache = object : LinkedHashMap<String, Dialogue>(80, 0.75f, true) {
@@ -74,7 +87,13 @@ class ComicService : Service() {
             val language = ComicLanguage.entries.first { it.code == intent.getStringExtra("language") }
             val grant = checkNotNull(intent.getParcelableExtra<Intent>("grant"))
             check(Settings.canDrawOverlays(this))
-            automatic = intent.getBooleanExtra("auto", false)
+            mode = ReaderMode.valueOf(intent.getStringExtra("mode") ?: ReaderMode.COMIC.name)
+            automatic = mode != ReaderMode.COMIC || intent.getBooleanExtra("auto", false)
+            area = if (mode == ReaderMode.SUBTITLE) ReadingArea.subtitles else ReadingArea.full
+            focus = intent.getBooleanExtra("focus", true)
+            top = intent.getBooleanExtra("top", false)
+            chooseFirst = mode == ReaderMode.SUBTITLE ||
+                (mode == ReaderMode.COMIC && intent.getBooleanExtra("crop", false))
             paused = false
             val notification = notification(language)
             if (Build.VERSION.SDK_INT >= 29) {
@@ -84,6 +103,7 @@ class ComicService : Service() {
             }
             val manager = getSystemService(MediaProjectionManager::class.java)
             val projection = checkNotNull(manager.getMediaProjection(Activity.RESULT_OK, grant))
+            this.projection = projection
             capture = TapCapture(projection, resources.displayMetrics.densityDpi,
                 onVisibility = { shown ->
                     if (visible != shown) {
@@ -91,17 +111,17 @@ class ComicService : Service() {
                         refreshLive()
                     }
                 },
-                onResize = { refreshLive() },
+                onResize = { if (editing) chooseArea() else refreshLive() },
                 onStop = { stopSelf() })
             val size = displaySize()
-            capture?.start(size.widthPixels, size.heightPixels)
+            capture?.start(size.widthPixels, size.heightPixels, mode == ReaderMode.SPEECH)
             ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF),
                 ContextCompat.RECEIVER_NOT_EXPORTED)
-            recognizer = language.recognizer()
+            if (mode != ReaderMode.SPEECH) recognizer = language.recognizer()
             translator = ComicTranslator(language)
             overlay = ReaderOverlay(this, language, {
-                if (automatic) togglePause() else read(language)
-            }, { stopSelf() }) { text ->
+                if (chooseFirst) chooseArea() else if (automatic) togglePause() else read(language)
+            }, { stopSelf() }, if (mode == ReaderMode.SPEECH) null else ::chooseArea) { text ->
                 speaker.value.speak(text, AppLanguage.EN)
             }
             active = language
@@ -111,7 +131,8 @@ class ComicService : Service() {
             }
             overlay?.showMascot()
             if (automatic) scope.launch { homeVisible.collect { refreshLive() } }
-            else Toast.makeText(this, "Ketuk Savi untuk menerjemahkan. Tahan untuk berhenti.", Toast.LENGTH_LONG).show()
+            if (chooseFirst) Toast.makeText(this, "Buka halaman, lalu ketuk Savi untuk memilih area.", Toast.LENGTH_LONG).show()
+            else if (!automatic) Toast.makeText(this, "Ketuk Savi untuk menerjemahkan. Tahan untuk berhenti.", Toast.LENGTH_LONG).show()
         } catch (_: Exception) {
             Toast.makeText(this, "Savi belum bisa tampil. Periksa izin dan mulai lagi.", Toast.LENGTH_LONG).show()
             stopSelf()
@@ -121,7 +142,7 @@ class ComicService : Service() {
 
     private fun notification(language: ComicLanguage): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Penerjemah komik", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL, "Penerjemah Savi", NotificationManager.IMPORTANCE_LOW)
         )
         val stop = PendingIntent.getService(this, 0, Intent(this, ComicService::class.java).setAction(STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -129,7 +150,9 @@ class ComicService : Service() {
             .setSmallIcon(R.drawable.ic_reader_status)
             .setContentTitle("Savi aktif  ·  ${language.route}")
             .setContentText(when {
-                paused -> "Dijeda. Ketuk Savi untuk melanjutkan."
+                paused -> "Dijeda. Tekan Lanjut untuk membaca lagi."
+                mode == ReaderMode.SPEECH -> "Mendengarkan audio media. Ketuk Savi untuk jeda."
+                mode == ReaderMode.SUBTITLE -> "Membaca subtitle Inggris. Ketuk Savi untuk jeda."
                 automatic -> "Menerjemahkan layar otomatis. Ketuk Savi untuk jeda."
                 else -> "Ketuk Savi untuk menerjemahkan dengan Google."
             })
@@ -138,31 +161,63 @@ class ComicService : Service() {
             .build()
     }
 
-    private fun togglePause() {
+    private fun chooseArea() {
+        val session = capture ?: return
+        editing = true
+        chooseFirst = false
+        reading?.cancel()
+        session.pause()
+        refreshLive()
+        overlay?.selectArea(session.width, session.height, area) { selected ->
+            area = selected
+            editing = false
+            paused = false
+            latest = emptyList()
+            if (automatic) overlay?.setLiveState(false)
+            overlay?.showMascot()
+            refreshLive()
+            updateNotification()
+        }
+    }
+
+    private fun updateNotification() {
         val language = active ?: return
+        runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(language)) }
+    }
+
+    private fun togglePause() {
+        if (active == null) return
         paused = !paused
         overlay?.setLiveState(paused)
         refreshLive()
-        runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(language)) }
-        val text = if (paused) "Dijeda. Ketuk Savi untuk lanjut." else "Terjemahan otomatis aktif."
-        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+        if (paused) overlay?.pausedResults(latest, limited) else overlay?.showMascot()
+        updateNotification()
     }
 
     private fun refreshLive() {
         val layer = captions ?: return
         val session = capture ?: return
         val language = active ?: return
-        val ocr = recognizer ?: return
         val model = translator ?: return
+        movieJob?.cancel()
+        expire?.cancel()
         reading?.cancel()
         layer.clear()
         overlay?.hideBlankHint()
         session.pause()
         cache.clear()
-        if (!visible || paused || homeVisible.value) return
+        if (!visible || paused || homeVisible.value || editing || chooseFirst) return
+        latest = emptyList()
+        limited = false
+        if (mode != ReaderMode.COMIC) {
+            startMovie(session)
+            return
+        }
+        val ocr = recognizer ?: return
         try {
-            session.follow(moved = { dy ->
+            session.follow(area, moved = { dy ->
                 reading?.cancel()
+                if (dy == null) latest = emptyList()
                 overlay?.hideBlankHint()
                 layer.shift(dy)
             }, blank = {
@@ -174,10 +229,11 @@ class ComicService : Service() {
                 reading?.cancel()
                 reading = scope.launch {
                     try {
-                        val page = readPage(bitmap, ocr, language.code)
+                        val page = readPage(bitmap, ocr, language.code, area, focus)
                         ensureActive()
                         val results = mutableListOf<Subtitle>()
-                        for (bubble in page.bubbles) {
+                        limited = page.bubbles.size > MAX_BLOCKS
+                        for (bubble in page.bubbles.take(MAX_BLOCKS)) {
                             val dialogue = cache[bubble.text] ?: model.read(bubble.text).also {
                                 ensureActive()
                                 cache[bubble.text] = it
@@ -185,7 +241,8 @@ class ComicService : Service() {
                             results.add(Subtitle(bubble, dialogue))
                         }
                         ensureActive()
-                        layer.render(page.width, page.height, page.lines, results, overlay?.mascotBounds())
+                        latest = results.map { it.dialogue }
+                        layer.render(page.width, page.height, page.lines, results, overlay?.mascotBounds(), area)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -196,6 +253,85 @@ class ComicService : Service() {
                 }
             })
         } catch (_: Exception) { stopSelf() }
+    }
+
+    private fun startMovie(session: TapCapture) {
+        val grant = projection ?: return
+        val layer = captions ?: return
+        val model = translator ?: return
+        val spoken = mode == ReaderMode.SPEECH
+        var translation: Job? = null
+        var lastSource = ""
+        var misses = 0
+        fun clearLine() {
+            translation?.cancel()
+            lastSource = ""
+            latest = emptyList()
+            layer.clear()
+        }
+        fun line(text: String) {
+            val source = text.trim()
+            if (source.isEmpty()) {
+                if (++misses >= 2) clearLine()
+                return
+            }
+            misses = 0
+            expire?.cancel()
+            expire = scope.launch {
+                delay(if (spoken) 4200 else 2600)
+                clearLine()
+            }
+            if (lastSource == source) return
+            lastSource = source
+            translation?.cancel()
+            if (!spoken) layer.clear()
+            translation = scope.launch {
+                try {
+                    val dialogue = cache[source] ?: model.read(source).also {
+                        ensureActive()
+                        cache[source] = it
+                    }
+                    ensureActive()
+                    latest = listOf(dialogue)
+                    // With burned-in subtitles the existing English line stays in place.
+                    val card = if (spoken) dialogue.copy(original = source) else dialogue
+                    layer.movie(card, if (spoken) null else area, session.width, session.height,
+                        top, overlay?.mascotBounds())
+                } catch (cancel: CancellationException) { throw cancel }
+                catch (_: Exception) { clearLine() }
+            }
+        }
+        val job = scope.launch {
+            try {
+                if (spoken && Build.VERSION.SDK_INT >= 29) {
+                    MovieSpeech.listen(this@ComicService, grant, ::line) {
+                        Toast.makeText(this@ComicService, "Audio tidak terdengar. Pemutar mungkin memblokir berbagi suara.",
+                            Toast.LENGTH_LONG).show()
+                    }
+                } else if (!spoken) {
+                    val ocr = checkNotNull(recognizer)
+                    session.watchSubtitles(area, { reading?.isActive != true }) { image ->
+                        reading = scope.launch {
+                            try {
+                                val page = readPage(image, ocr, "en", video = true)
+                                ensureActive()
+                                line(subtitleText(page.bubbles, page.width))
+                            } catch (cancel: CancellationException) { throw cancel }
+                            catch (_: Exception) { line("") }
+                        }
+                    }
+                    awaitCancellation()
+                }
+            } catch (cancel: CancellationException) { throw cancel }
+            catch (_: Exception) {
+                Toast.makeText(this@ComicService, "Sesi video berhenti. Periksa izin dan siapkan ulang bahasa.",
+                    Toast.LENGTH_LONG).show()
+                stopSelf()
+            } finally {
+                translation?.cancel()
+            }
+        }
+        movieJob = job
     }
 
     private fun read(language: ComicLanguage) {
@@ -211,12 +347,7 @@ class ComicService : Service() {
                 delay(180) // Let the compositor remove Savi and the previous result.
                 val bitmap = session.frame()
                 ui.busy()
-                val task = ocr.process(InputImage.fromBitmap(bitmap, 0))
-                task.addOnCompleteListener { bitmap.recycle() }
-                val blocks = task.await().textBlocks.map {
-                    ComicBlock(it.text, it.boundingBox?.top ?: 0, it.boundingBox?.left ?: 0)
-                }
-                val lines = dialogueBlocks(blocks, language.code)
+                val lines = readPage(bitmap, ocr, language.code, area, focus).bubbles.map { it.text }
                 if (lines.isEmpty()) {
                     ui.message("Teks belum terbaca. Perbesar balon dialog dan periksa bahasa. Aplikasi yang melindungi layar bisa menghasilkan gambar kosong.")
                     return@launch
@@ -256,6 +387,8 @@ class ComicService : Service() {
         scope.cancel()
         captions?.clear()
         captions = null
+        projection = null
+        latest = emptyList()
         cache.clear()
         runCatching { unregisterReceiver(screenOff) }
         overlay?.close()
