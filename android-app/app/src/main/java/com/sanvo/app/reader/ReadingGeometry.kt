@@ -43,7 +43,8 @@ internal fun bubbles(
             val height = max(a.height, b.height)
             val width = max(a.width, b.width)
             val continuation = gap <= height * 4 / 5 && it.whole.text.trimEnd().endsWith('-')
-            val aligned = continuation || abs(it.whole.bounds.center - b.center) <= height / 2 ||
+            val aligned = continuation ||
+                abs(it.whole.bounds.center - b.center) <= max(height / 2, it.whole.bounds.width / 5) ||
                 abs(a.center - b.center) <= max(height, width / 3) ||
                 abs(a.left - b.left) <= height / 2 || abs(a.right - b.right) <= height / 2
             val tight = abs(a.center - b.center) <= max(height / 2, width / 5)
